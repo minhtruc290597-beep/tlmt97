@@ -873,7 +873,26 @@ elif page == "Báo cáo":
             inv_period = inventory[
                 (inventory["report_date"] >= start_text) & (inventory["report_date"] <= end_text)
             ].copy()
+            inv_period = inv_period.sort_values(["report_date", "transaction_type", "waybill"], ascending=[True, True, True])
+            daily_summary = pd.DataFrame()
+            monthly_summary = pd.DataFrame()
             if not inv_period.empty:
+                # Tổng hợp theo ngày và tháng dựa trên ngày quét trong file Excel.
+                def summarize_inventory_period(frame, period_col):
+                    grouped = frame.groupby([period_col, "transaction_type"], dropna=False).agg(
+                        So_giao_dich=("id", "count"),
+                        Tong_kien=("packages", "sum"),
+                        Tong_kg=("weight", "sum"),
+                    ).reset_index()
+                    wide = grouped.pivot(index=period_col, columns="transaction_type",
+                                         values=["So_giao_dich", "Tong_kien", "Tong_kg"])
+                    wide.columns = [f"{kind} {txn}" for kind, txn in wide.columns]
+                    wide = wide.fillna(0).reset_index().sort_values(period_col)
+                    return wide
+
+                inv_period["report_month"] = pd.to_datetime(inv_period["report_date"], errors="coerce").dt.strftime("%Y-%m")
+                daily_summary = summarize_inventory_period(inv_period, "report_date")
+                monthly_summary = summarize_inventory_period(inv_period, "report_month")
                 in_rows = inv_period[inv_period["transaction_type"] == "Nhập"]
                 out_rows = inv_period[inv_period["transaction_type"] == "Xuất"]
                 m1, m2, m3, m4 = st.columns(4)
@@ -884,9 +903,15 @@ elif page == "Báo cáo":
                 by_warehouse = inv_period.groupby(["warehouse", "transaction_type"]).agg(
                     So_giao_dich=("id", "count"), Tong_kien=("packages", "sum"), Tong_kg=("weight", "sum")
                 ).reset_index()
+                st.markdown("#### Tổng lượng nhập – xuất theo ngày")
+                st.caption("Ngày được lấy từ cột 'Thời gian quét' trong file Excel; bảng sắp xếp từ ngày cũ đến ngày mới.")
+                st.dataframe(daily_summary, use_container_width=True, hide_index=True)
+                st.markdown("#### Tổng lượng nhập – xuất theo tháng")
+                st.caption("Bảng tháng được sắp xếp theo thứ tự năm-tháng.")
+                st.dataframe(monthly_summary, use_container_width=True, hide_index=True)
                 st.markdown("#### Chi tiết nhập – xuất theo kho")
                 st.dataframe(by_warehouse, use_container_width=True, hide_index=True)
-                st.markdown("#### Giao dịch theo mã vận đơn")
+                st.markdown("#### Giao dịch theo mã vận đơn (theo thứ tự ngày)")
                 st.dataframe(
                     inv_period[["report_date", "warehouse", "transaction_type", "waybill", "packages", "weight", "batch_id"]],
                     use_container_width=True, hide_index=True
@@ -971,6 +996,10 @@ elif page == "Báo cáo":
             ]
             if not export_inventory.empty:
                 report_sheets["Nhap_xuat_kho"] = export_inventory
+                if "daily_summary" in locals() and not daily_summary.empty:
+                    report_sheets["Tong_hop_theo_ngay"] = daily_summary
+                if "monthly_summary" in locals() and not monthly_summary.empty:
+                    report_sheets["Tong_hop_theo_thang"] = monthly_summary
         if report_sheets:
             st.download_button(
                 "⬇️ Tải báo cáo tổng hợp Excel",
