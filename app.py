@@ -105,6 +105,38 @@ def init_db():
                 FOREIGN KEY(trip_id) REFERENCES trips(id) ON DELETE CASCADE
             )
         """)
+
+        # Chuyển các giao dịch đã lưu theo quy tắc Sheet2 để tránh cộng tồn sai
+        # khi người dùng đã nhập dữ liệu bằng phiên bản phân loại cũ.
+        existing_txns = conn.execute(
+            "SELECT id, row_data FROM inventory_transactions WHERE row_data IS NOT NULL"
+        ).fetchall()
+        for txn in existing_txns:
+            try:
+                saved_row = json.loads(txn["row_data"])
+            except (TypeError, ValueError):
+                continue
+            operation = str(saved_row.get("Loại bốc dỡ", "")).strip().casefold()
+            scan_warehouse = str(saved_row.get("Tên bưu cục", "")).strip()
+            if operation == "bốc hàng bưu cục":
+                correct_type = "Xuất"
+            elif operation == "dỡ hàng tuyến chính":
+                correct_type = "Nhập"
+            else:
+                continue
+            if not scan_warehouse:
+                continue
+            new_key = hashlib.sha256(
+                f"{correct_type}|{scan_warehouse}|{txn['row_data']}".encode("utf-8")
+            ).hexdigest()
+            try:
+                conn.execute(
+                    "UPDATE inventory_transactions SET transaction_type=?, warehouse=?, source_key=? WHERE id=?",
+                    (correct_type, scan_warehouse, new_key, txn["id"]),
+                )
+            except sqlite3.IntegrityError:
+                # Nếu giao dịch đúng đã tồn tại, bỏ bản ghi trùng sau chuyển đổi.
+                conn.execute("DELETE FROM inventory_transactions WHERE id=?", (txn["id"],))
         conn.commit()
 
 
