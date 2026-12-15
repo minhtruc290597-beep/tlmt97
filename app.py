@@ -189,8 +189,10 @@ if uploaded_file is not None:
     else:
         st.info("Không có dữ liệu nhập kho.")
 
-except Exception as e:
-    st.error(f"Đã xảy ra lỗi khi xử lý file: {e}")
+
+  except Exception as e:
+      st.error(f"Đã xảy ra lỗi khi xử lý file: {e}")
 else:
     # Hướng dẫn khi chưa có file
     st.info("👆 Hãy bấm nút **Browse files** ở trên để tải file Excel vào hệ thống.")
+
