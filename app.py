@@ -1,198 +1,428 @@
-import streamlit as st
+import io
+import sqlite3
+from datetime import date, datetime, time, timedelta
+
 import pandas as pd
-import numpy as np
+import streamlit as st
 
-# 1. Tiêu đề và mô tả ứng dụng
-st.title("📊 Ứng dụng Quản lý & Phân tích Dữ liệu")
-st.markdown("Chào mừng bạn đến với ứng dụng Streamlit đầu tiên! Dưới đây là các thành phần giao diện cơ bản.")
-
-# 2. Thanh bên (Sidebar) để người dùng nhập thông tin
-st.sidebar.header("Cấu hình hiển thị")
-user_name = st.sidebar.text_input("Nhập tên của bạn:", "Người dùng")
-number_of_rows = st.sidebar.slider("Chọn số dòng dữ liệu mẫu:", 5, 50, 10)
-
-# 3. Hiển thị lời chào cá nhân hóa
-st.success(f"Xin chào **{user_name}**! Chúc bạn có một ngày làm việc hiệu quả.")
-
-# 4. Tạo và hiển thị bảng dữ liệu mẫu (DataFrame)
-st.subheader("1. Bảng dữ liệu ngẫu nhiên")
-data = pd.DataFrame(
-    np.random.randn(number_of_rows, 3),
-    columns=['Cột A', 'Cột B', 'Cột C']
+st.set_page_config(
+    page_title="Quản lý kho & điều phối vận tải",
+    page_icon="📦",
+    layout="wide",
+    initial_sidebar_state="expanded",
 )
-st.dataframe(data) # Hoặc dùng st.table(data)
 
-# 5. Vẽ biểu đồ trực quan hóa dữ liệu
-st.subheader("2. Biểu đồ đường (Line Chart)")
-st.line_chart(data)
+DB_PATH = "warehouse_management.db"
+STATUSES = ["Chờ chuẩn bị", "Đang xếp hàng", "Đã xuất bến", "Đã hoàn thành", "Hủy chuyến"]
+SHIFT_NAMES = ["Ca 1", "Ca 2", "Ca 3", "Tùy chỉnh"]
 
-# 6. Nút bấm tương tác
-if st.button("Nhấn vào đây để xem thông báo"):
-    st.balloons()
-    st.info("Tuyệt vời! Bạn đã tương tác thành công với ứng dụng Streamlit.")
-import streamlit as st
-import pandas as pd
-import streamlit as st
 
-st.title("📦 Tự động tạo Báo cáo Xuất - Nhập Kho")
+def db():
+    conn = sqlite3.connect(DB_PATH, check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    return conn
 
-# 1. Đọc dữ liệu từ Sheet 1 (hoặc file tải lên)
-# Giả sử file excel của bạn tên là 'Nhập_Xuất_Kho_29.10_đã_tạo_Sheet3.xlsx'
-file_path = "Nhập_Xuất_Kho_29.10_đã_tạo_Sheet3.xlsx"
 
-try:
-  df_sheet1 = pd.read_excel(file_path, sheet_name="Sheet1")
+def init_db():
+    with db() as conn:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS trips (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                trip_date TEXT NOT NULL,
+                departure_time TEXT NOT NULL,
+                vehicle_plate TEXT,
+                driver_name TEXT,
+                driver_phone TEXT,
+                route TEXT,
+                cargo_packages INTEGER DEFAULT 0,
+                cargo_weight REAL DEFAULT 0,
+                coordinator TEXT,
+                status TEXT DEFAULT 'Chờ chuẩn bị',
+                note TEXT,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS staff (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                full_name TEXT NOT NULL,
+                role TEXT NOT NULL,
+                phone TEXT,
+                active INTEGER DEFAULT 1
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS shifts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                work_date TEXT NOT NULL,
+                staff_id INTEGER NOT NULL,
+                shift_name TEXT NOT NULL,
+                start_time TEXT NOT NULL,
+                end_time TEXT NOT NULL,
+                check_in TEXT,
+                check_out TEXT,
+                status TEXT DEFAULT 'Đã xếp lịch',
+                note TEXT,
+                FOREIGN KEY(staff_id) REFERENCES staff(id)
+            )
+        """)
+        conn.commit()
 
-  # 2. Phân loại XUẤT KHO và NHẬP KHO
-  # (Tùy theo logic kho của bạn: Ví dụ Bưu cục xuất là HOCHIMINH CENTER là Xuất kho, ngược lại là Nhập kho)
-  df_xuat = df_sheet1[df_sheet1["Bưu cục xuất"] == "HOCHIMINH CENTER"]
-  df_nhap = df_sheet1[df_sheet1["Bưu cục nhập"] == "HOCHIMINH CENTER"]
 
-  # Hàm gom nhóm dữ liệu theo cấu trúc báo cáo
-  def group_data(df):
+def read_table(query, params=()):
+    with db() as conn:
+        return pd.read_sql_query(query, conn, params=params)
+
+
+def execute(query, params=()):
+    with db() as conn:
+        conn.execute(query, params)
+        conn.commit()
+
+
+def clean_columns(df):
+    df = df.copy()
+    df.columns = [str(c).strip() for c in df.columns]
+    return df
+
+
+def find_col(df, candidates):
+    lookup = {str(c).strip().lower(): c for c in df.columns}
+    for candidate in candidates:
+        if candidate.lower() in lookup:
+            return lookup[candidate.lower()]
+    return None
+
+
+def warehouse_reports(df, warehouse):
+    out_col = find_col(df, ["Bưu cục xuất", "Buu cuc xuat", "出发网点"])
+    in_col = find_col(df, ["Bưu cục nhập", "Buu cuc nhap", "到达网点"])
+    if not out_col or not in_col:
+        return None, None, "Không tìm thấy cột 'Bưu cục xuất' hoặc 'Bưu cục nhập'."
+
+    outbound = df[df[out_col].astype(str).str.strip().str.casefold() == warehouse.strip().casefold()].copy()
+    inbound = df[df[in_col].astype(str).str.strip().str.casefold() == warehouse.strip().casefold()].copy()
+    return inbound, outbound, None
+
+
+def make_summary(df):
     if df.empty:
-      return pd.DataFrame(
-          columns=[
-              "Mã Vận Đơn",
-              "Bưu cục xuất",
-              "Bưu cục nhập",
-              "Bưu cục đích",
-              "Bưu cục gửi",
-              "Tên hàng hóa",
-              "Số mã đơn con",
-              "Số mã vận đơn",
-              "Trọng lượng tính cước (kg)",
-              "Tổng số kiện",
-          ]
-      )
-
-    grouped = (
-        df.groupby(
-            [
-                "Mã vận đơn",
-                "Bưu cục xuất",
-                "Bưu cục nhập",
-                "Bưu cục đích",
-                "Bưu cục gửi",
-                "Tên hàng hóa",
-            ]
-        )
-        .agg(
-            {
-                "Mã đơn con": "count",  # Đếm số lượng mã đơn con
-                "Trọng lượng tính cước (kg)": "sum",  # Tổng trọng lượng
-                "Tổng số kiện": "sum",  # Tổng số kiện
-            }
-        )
-        .reset_index()
-    )
-
-    # Đếm số mã vận đơn (mỗi dòng gộp là 1)
-    grouped["Số mã vận đơn"] = 1
-
-    # Đổi tên cột cho khớp yêu cầu hiển thị
-    grouped.rename(columns={"Mã đơn con": "Số mã đơn con"}, inplace=True)
-    return grouped
-
-  # 3. Tạo bảng Báo cáo Tổng Xuất Kho
-  st.subheader("🔴 TỔNG XUẤT KHO / 总出库")
-  report_xuat = group_data(df_xuat)
-  st.dataframe(report_xuat, use_container_width=True)
-
-  # 4. Tạo bảng Báo cáo Tổng Nhập Kho
-  st.subheader("🔵 TỔNG NHẬP KHO / 总入库")
-  report_nhap = group_data(df_nhap)
-  st.dataframe(report_nhap, use_container_width=True)
-
-except Exception as e:
-  st.error(f"Lỗi đọc file hoặc xử lý dữ liệu: {e}")
-# Dán đoạn code báo cáo xuất nhập kho vào đây
-with st.container():
-  st.markdown("### 📦 Báo cáo xuất nhập kho")
-  st.info("Khu vực này hiển thị thông tin nhập xuất kho.")
-import pandas as pd
-import streamlit as st
-
-# 1. Tiêu đề ứng dụng
-st.title("📦 Ứng dụng Quản lý & Phân tích Dữ liệu Kho")
-st.subheader("Tự động tạo Báo cáo Xuất - Nhập Kho")
-
-# 2. Tạo ô cho phép người dùng tải file Excel lên giao diện web
-uploaded_file = st.file_uploader(
-    "Vui lòng tải lên file Excel (định dạng .xlsx hoặc .xls)",
-    type=["xlsx", "xls"],
-)
-
-# 3. Kiểm tra nếu người dùng đã tải file lên
-if uploaded_file is not None:
-  try:
-    # Đọc dữ liệu từ Sheet1 của file vừa tải lên
-    df_sheet1 = pd.read_excel(uploaded_file, sheet_name="Sheet1")
-
-    # Hiển thị thông báo thành công
-    st.success("Tải file và đọc dữ liệu thành công!")
-
-    # Phân loại dữ liệu thành Xuất kho và Nhập kho dựa theo bưu cục
-    # (Bạn có thể thay đổi tên bưu cục 'HOCHIMINH CENTER' cho phù hợp với dữ liệu thực tế của bạn)
-    df_xuat = df_sheet1[df_sheet1["Bưu cục xuất"] == "HOCHIMINH CENTER"]
-    df_nhap = df_sheet1[df_sheet1["Bưu cục nhập"] == "HOCHIMINH CENTER"]
-
-    # Hàm gom nhóm dữ liệu theo đúng chuẩn báo cáo
-    def group_data(df):
-      if df.empty:
         return pd.DataFrame()
+    waybill = find_col(df, ["Mã vận đơn", "Ma van don", "运单号"])
+    child = find_col(df, ["Mã đơn con", "Ma don con", "子单号"])
+    weight = find_col(df, ["Trọng lượng tính cước (kg)", "Trọng lượng thực tế", "重量", "Weight"])
+    packages = find_col(df, ["Tổng số kiện", "Số kiện", "件数", "Packages"])
+    dims = [c for c in [
+        waybill,
+        find_col(df, ["Bưu cục xuất"]),
+        find_col(df, ["Bưu cục nhập"]),
+        find_col(df, ["Bưu cục đích"]),
+        find_col(df, ["Bưu cục gửi"]),
+        find_col(df, ["Tên hàng hóa", "Tên hàng hoá"]),
+    ] if c]
+    if not dims:
+        return df.copy()
+    aggregations = {}
+    if child:
+        aggregations[child] = "count"
+    if weight:
+        aggregations[weight] = "sum"
+    if packages:
+        aggregations[packages] = "sum"
+    if not aggregations:
+        return df[dims].drop_duplicates().reset_index(drop=True)
+    summary = df.groupby(dims, dropna=False).agg(aggregations).reset_index()
+    if child:
+        summary = summary.rename(columns={child: "Số mã đơn con"})
+    if weight:
+        summary = summary.rename(columns={weight: "Tổng trọng lượng (kg)"})
+    if packages:
+        summary = summary.rename(columns={packages: "Tổng số kiện"})
+    if waybill:
+        summary["Số mã vận đơn"] = summary[waybill].nunique() if waybill not in dims else 1
+    return summary
 
-      grouped = (
-          df.groupby(
-              [
-                  "Mã vận đơn",
-                  "Bưu cục xuất",
-                  "Bưu cục nhập",
-                  "Bưu cục đích",
-                  "Bưu cục gửi",
-                  "Tên hàng hóa",
-              ]
-          )
-          .agg(
-              {
-                  "Mã đơn con": "count",  # Đếm số lượng mã đơn con
-                  "Trọng lượng tính cước (kg)": "sum",  # Tổng trọng lượng
-                  "Tổng số kiện": "sum",  # Tổng số kiện
-              }
-          )
-          .reset_index()
-      )
 
-      # Thêm cột số lượng mã vận đơn
-      grouped["Số mã vận đơn"] = 1
+def excel_download(sheets):
+    buffer = io.BytesIO()
+    with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
+        for name, frame in sheets.items():
+            frame.to_excel(writer, sheet_name=name[:31], index=False)
+    buffer.seek(0)
+    return buffer.getvalue()
 
-      # Đổi tên cột cho đẹp và khớp với báo cáo mẫu
-      grouped.rename(columns={"Mã đơn con": "Số mã đơn con"}, inplace=True)
-      return grouped
 
-  
-    # --- HIỂN THỊ BÁO CÁO XUẤT KHO ---
-    st.markdown("---")
-    st.markdown("### 🔴 TỔNG NHẬP KHO / 总入库")
-    report_xuat = group_data(df_xuat)
-    if not report_xuat.empty:
-        st.dataframe(report_xuat, use_container_width=True)
+init_db()
+
+st.markdown("""
+<style>
+    .block-container {padding-top: 1.4rem; padding-bottom: 2rem;}
+    [data-testid="stMetric"] {background: #f5f8fc; padding: 14px 16px; border-radius: 12px;}
+    section[data-testid="stSidebar"] {border-right: 1px solid rgba(128,128,128,.18);}
+</style>
+""", unsafe_allow_html=True)
+
+st.title("📦 QUẢN LÝ KHO & ĐIỀU PHỐI VẬN TẢI")
+st.caption("Quản lý nhập – xuất kho • Lịch xe 2 tấn • Nhân sự • Chấm công • Báo cáo")
+
+with st.sidebar:
+    st.header("Điều hướng")
+    page = st.radio(
+        "Chọn phân hệ",
+        ["Tổng quan", "Nhập – xuất kho", "Lịch xuất xe 2 tấn", "Nhân viên & ca làm", "Báo cáo"],
+        label_visibility="collapsed",
+    )
+    st.divider()
+    st.caption("Hệ thống quản lý vận hành kho")
+
+trips = read_table("SELECT * FROM trips ORDER BY trip_date DESC, departure_time")
+staff = read_table("SELECT * FROM staff WHERE active=1 ORDER BY full_name")
+shifts = read_table("""
+    SELECT s.*, p.full_name, p.role
+    FROM shifts s JOIN staff p ON p.id=s.staff_id
+    ORDER BY s.work_date DESC, s.start_time
+""")
+
+if page == "Tổng quan":
+    st.subheader("Tổng quan vận hành")
+    today = date.today().isoformat()
+    today_trips = trips[trips["trip_date"] == today] if not trips.empty else trips
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Chuyến xe hôm nay", len(today_trips))
+    c2.metric("Đã hoàn thành", int((today_trips["status"] == "Đã hoàn thành").sum()) if not today_trips.empty else 0)
+    c3.metric("Nhân sự đang quản lý", len(staff))
+    c4.metric("Lịch làm việc hôm nay", int((shifts["work_date"] == today).sum()) if not shifts.empty else 0)
+
+    left, right = st.columns(2)
+    with left:
+        st.markdown("#### Lịch xe 2 tấn hôm nay")
+        if today_trips.empty:
+            st.info("Chưa có lịch xuất xe hôm nay.")
+        else:
+            st.dataframe(today_trips[["departure_time", "vehicle_plate", "driver_name", "route", "cargo_packages", "status"]], use_container_width=True, hide_index=True)
+    with right:
+        st.markdown("#### Nhân sự làm việc hôm nay")
+        today_shifts = shifts[shifts["work_date"] == today] if not shifts.empty else shifts
+        if today_shifts.empty:
+            st.info("Chưa có lịch phân ca hôm nay.")
+        else:
+            st.dataframe(today_shifts[["full_name", "role", "shift_name", "start_time", "end_time", "status"]], use_container_width=True, hide_index=True)
+
+    st.markdown("#### Sản lượng xe theo trạng thái")
+    if not trips.empty:
+        status_counts = trips.groupby("status").size().rename("Số chuyến")
+        st.bar_chart(status_counts)
     else:
-        st.info("Không có dữ liệu xuất kho.")
+        st.info("Dữ liệu biểu đồ sẽ hiển thị sau khi tạo lịch xe.")
 
-    # --- HIỂN THỊ BÁO CÁO NHẬP KHO ---
-    st.markdown("---")
-    st.markdown("### 🔵 TỔNG XUẤT KHO / 总出库")
-    report_nhap = group_data(df_nhap)
-    if not report_nhap.empty:
-        st.dataframe(report_nhap, use_container_width=True)
+elif page == "Nhập – xuất kho":
+    st.subheader("Tải dữ liệu và lập báo cáo nhập – xuất")
+    uploaded = st.file_uploader("Tải file Excel kho (.xlsx hoặc .xls)", type=["xlsx", "xls"])
+    if uploaded:
+        try:
+            excel = pd.ExcelFile(uploaded)
+            sheet = st.selectbox("Chọn sheet dữ liệu", excel.sheet_names)
+            raw = clean_columns(pd.read_excel(uploaded, sheet_name=sheet))
+            st.success(f"Đã đọc {len(raw):,} dòng và {len(raw.columns)} cột.")
+            st.write("Xem trước dữ liệu nguồn")
+            st.dataframe(raw.head(100), use_container_width=True, hide_index=True)
+
+            out_col = find_col(raw, ["Bưu cục xuất", "Buu cuc xuat"])
+            in_col = find_col(raw, ["Bưu cục nhập", "Buu cuc nhap"])
+            if not out_col or not in_col:
+                st.error("File cần có hai cột 'Bưu cục xuất' và 'Bưu cục nhập' để phân loại tự động.")
+            else:
+                locations = sorted(set(raw[out_col].dropna().astype(str)) | set(raw[in_col].dropna().astype(str)))
+                default_idx = locations.index("HOCHIMINH CENTER") if "HOCHIMINH CENTER" in locations else 0
+                warehouse = st.selectbox("Chọn bưu cục/kho cần lập báo cáo", locations, index=default_idx)
+                inbound, outbound, error = warehouse_reports(raw, warehouse)
+                if error:
+                    st.error(error)
+                else:
+                    a, b = st.columns(2)
+                    a.metric("Tổng dòng nhập", len(inbound))
+                    b.metric("Tổng dòng xuất", len(outbound))
+                    tab1, tab2, tab3 = st.tabs(["Báo cáo nhập kho", "Báo cáo xuất kho", "Dữ liệu gốc"])
+                    summary_in = make_summary(inbound)
+                    summary_out = make_summary(outbound)
+                    with tab1:
+                        st.dataframe(summary_in, use_container_width=True, hide_index=True)
+                        if not inbound.empty:
+                            st.caption(f"Tổng số kiện: {pd.to_numeric(inbound[find_col(inbound, ['Tổng số kiện', 'Số kiện'])], errors='coerce').fillna(0).sum():,.0f}" if find_col(inbound, ["Tổng số kiện", "Số kiện"]) else "Không có cột số kiện.")
+                    with tab2:
+                        st.dataframe(summary_out, use_container_width=True, hide_index=True)
+                    with tab3:
+                        st.dataframe(raw, use_container_width=True, hide_index=True)
+                    st.download_button(
+                        "⬇️ Tải báo cáo Excel nhập – xuất",
+                        data=excel_download({"Tong_nhap": summary_in, "Tong_xuat": summary_out, "Du_lieu_goc": raw}),
+                        file_name=f"bao_cao_nhap_xuat_{date.today().isoformat()}.xlsx",
+                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    )
+        except Exception as exc:
+            st.error(f"Không thể đọc file Excel: {exc}")
     else:
-        st.info("Không có dữ liệu nhập kho.")
+        st.info("Tải file Excel để hệ thống tự phân loại dữ liệu nhập và xuất theo bưu cục đã chọn.")
 
+elif page == "Lịch xuất xe 2 tấn":
+    st.subheader("Lịch điều phối xe 2 tấn")
+    with st.expander("➕ Tạo lịch xuất xe", expanded=True):
+        with st.form("new_trip", clear_on_submit=True):
+            c1, c2, c3 = st.columns(3)
+            trip_date = c1.date_input("Ngày xuất xe", value=date.today())
+            departure = c2.time_input("Giờ xuất dự kiến", value=time(8, 0))
+            plate = c3.text_input("Biển số xe")
+            c4, c5 = st.columns(2)
+            driver_options = staff[staff["role"].str.contains("tài xế|tai xe|driver", case=False, na=False)]["full_name"].tolist() if not staff.empty else []
+            driver = c4.selectbox("Tài xế", ["Chưa phân công"] + driver_options)
+            driver_phone = c5.text_input("Số điện thoại tài xế")
+            c6, c7 = st.columns(2)
+            route = c6.text_input("Tuyến đường / điểm giao nhận")
+            coordinator = c7.text_input("Người điều phối")
+            c8, c9 = st.columns(2)
+            packages = c8.number_input("Số kiện", min_value=0, step=1)
+            weight = c9.number_input("Trọng lượng (kg)", min_value=0.0, step=10.0)
+            note = st.text_area("Ghi chú")
+            submitted = st.form_submit_button("Lưu lịch xe", type="primary", use_container_width=True)
+            if submitted:
+                if not plate.strip():
+                    st.error("Vui lòng nhập biển số xe.")
+                else:
+                    execute("""INSERT INTO trips
+                        (trip_date, departure_time, vehicle_plate, driver_name, driver_phone, route,
+                         cargo_packages, cargo_weight, coordinator, note)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                        (trip_date.isoformat(), departure.strftime("%H:%M"), plate.strip().upper(),
+                         "" if driver == "Chưa phân công" else driver, driver_phone, route,
+                         int(packages), float(weight), coordinator, note))
+                    st.success("Đã lưu lịch xe.")
+                    st.rerun()
 
-  except Exception as e:
-      st.error(f"Đã xảy ra lỗi khi xử lý file: {e}")
-else:
-    # Hướng dẫn khi chưa có file
-    st.info("👆 Hãy bấm nút **Browse files** ở trên để tải file Excel vào hệ thống.")
+    trips = read_table("SELECT * FROM trips ORDER BY trip_date DESC, departure_time")
+    if not trips.empty:
+        f1, f2 = st.columns(2)
+        start = f1.date_input("Từ ngày", value=date.today() - timedelta(days=7), key="trip_from")
+        end = f2.date_input("Đến ngày", value=date.today(), key="trip_to")
+        view = trips[(trips["trip_date"] >= start.isoformat()) & (trips["trip_date"] <= end.isoformat())]
+        st.dataframe(view, use_container_width=True, hide_index=True)
+        st.markdown("#### Cập nhật trạng thái chuyến")
+        trip_ids = view["id"].tolist()
+        if trip_ids:
+            selected_trip = st.selectbox("Chọn mã chuyến", trip_ids, format_func=lambda x: f"Chuyến #{x} – {view.loc[view.id == x, 'vehicle_plate'].iloc[0]}")
+            current_status = view.loc[view.id == selected_trip, "status"].iloc[0]
+            new_status = st.selectbox("Trạng thái mới", STATUSES, index=STATUSES.index(current_status) if current_status in STATUSES else 0)
+            if st.button("Cập nhật trạng thái chuyến"):
+                execute("UPDATE trips SET status=? WHERE id=?", (new_status, int(selected_trip)))
+                st.success("Đã cập nhật trạng thái.")
+                st.rerun()
+        st.download_button("⬇️ Xuất lịch xe Excel", excel_download({"Lich_xe": view}), "lich_xe_2_tan.xlsx",
+                           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    else:
+        st.info("Chưa có lịch xe. Hãy tạo lịch ở biểu mẫu phía trên.")
 
+elif page == "Nhân viên & ca làm":
+    st.subheader("Quản lý nhân viên kho và tài xế")
+    with st.expander("➕ Thêm nhân viên", expanded=True):
+        with st.form("new_staff", clear_on_submit=True):
+            c1, c2, c3 = st.columns(3)
+            full_name = c1.text_input("Họ và tên")
+            role = c2.selectbox("Bộ phận", ["Nhân viên kho", "Tài xế", "Điều phối", "Quản lý kho", "Khác"])
+            phone = c3.text_input("Số điện thoại")
+            add_staff = st.form_submit_button("Thêm nhân viên", type="primary")
+            if add_staff:
+                if full_name.strip():
+                    execute("INSERT INTO staff (full_name, role, phone) VALUES (?, ?, ?)", (full_name.strip(), role, phone.strip()))
+                    st.success("Đã thêm nhân viên.")
+                    st.rerun()
+                else:
+                    st.error("Vui lòng nhập họ tên.")
+    staff = read_table("SELECT * FROM staff WHERE active=1 ORDER BY full_name")
+    if not staff.empty:
+        st.markdown("#### Danh sách nhân viên")
+        st.dataframe(staff[["id", "full_name", "role", "phone"]], use_container_width=True, hide_index=True)
+
+        st.markdown("#### Xếp lịch làm việc")
+        with st.form("new_shift", clear_on_submit=True):
+            c1, c2, c3 = st.columns(3)
+            work_date = c1.date_input("Ngày làm việc", value=date.today())
+            person_id = c2.selectbox("Nhân viên", staff["id"].tolist(),
+                                     format_func=lambda x: staff.loc[staff.id == x, "full_name"].iloc[0])
+            shift_name = c3.selectbox("Ca làm", SHIFT_NAMES)
+            c4, c5 = st.columns(2)
+            start_time = c4.time_input("Giờ bắt đầu", value=time(8, 0))
+            end_time = c5.time_input("Giờ kết thúc", value=time(17, 0))
+            shift_note = st.text_input("Ghi chú phân ca")
+            add_shift = st.form_submit_button("Lưu lịch làm việc", type="primary")
+            if add_shift:
+                if end_time <= start_time:
+                    st.error("Giờ kết thúc phải sau giờ bắt đầu (ca qua đêm cần nhập theo quy ước riêng).")
+                else:
+                    execute("""INSERT INTO shifts (work_date, staff_id, shift_name, start_time, end_time, note)
+                               VALUES (?, ?, ?, ?, ?, ?)""",
+                            (work_date.isoformat(), int(person_id), shift_name,
+                             start_time.strftime("%H:%M"), end_time.strftime("%H:%M"), shift_note))
+                    st.success("Đã xếp lịch làm việc.")
+                    st.rerun()
+    else:
+        st.info("Chưa có nhân viên. Hãy thêm nhân viên kho và tài xế trước.")
+
+    shifts = read_table("""SELECT s.*, p.full_name, p.role FROM shifts s
+                           JOIN staff p ON p.id=s.staff_id
+                           ORDER BY s.work_date DESC, s.start_time""")
+    st.markdown("#### Lịch làm việc và chấm công")
+    if not shifts.empty:
+        filter_date = st.date_input("Ngày xem lịch", value=date.today(), key="shift_filter")
+        day_shifts = shifts[shifts["work_date"] == filter_date.isoformat()]
+        st.dataframe(day_shifts[["id", "full_name", "role", "shift_name", "start_time", "end_time", "check_in", "check_out", "status"]],
+                     use_container_width=True, hide_index=True)
+        if not day_shifts.empty:
+            shift_id = st.selectbox("Chọn lịch cần cập nhật chấm công", day_shifts["id"].tolist(), key="attendance_shift")
+            selected = day_shifts[day_shifts["id"] == shift_id].iloc[0]
+            a, b = st.columns(2)
+            checkin = a.time_input("Giờ vào thực tế", value=time.fromisoformat(selected["check_in"]) if selected["check_in"] else time(8, 0))
+            checkout = b.time_input("Giờ ra thực tế", value=time.fromisoformat(selected["check_out"]) if selected["check_out"] else time(17, 0))
+            if st.button("Lưu chấm công"):
+                execute("UPDATE shifts SET check_in=?, check_out=?, status=? WHERE id=?",
+                        (checkin.strftime("%H:%M"), checkout.strftime("%H:%M"), "Đã chấm công", int(shift_id)))
+                st.success("Đã lưu giờ vào/ra.")
+                st.rerun()
+        st.download_button("⬇️ Xuất lịch nhân sự Excel", excel_download({"Lich_nhan_su": shifts}),
+                           "lich_nhan_su.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+elif page == "Báo cáo":
+    st.subheader("Báo cáo vận hành")
+    trips = read_table("SELECT * FROM trips ORDER BY trip_date")
+    shifts = read_table("""SELECT s.*, p.full_name, p.role FROM shifts s
+                           JOIN staff p ON p.id=s.staff_id""")
+    if not trips.empty:
+        trips["trip_date"] = pd.to_datetime(trips["trip_date"])
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Tổng chuyến xe", len(trips))
+        c2.metric("Tổng số kiện", f"{trips['cargo_packages'].sum():,.0f}")
+        c3.metric("Tổng trọng lượng", f"{trips['cargo_weight'].sum():,.1f} kg")
+        st.markdown("#### Số chuyến theo ngày")
+        daily = trips.groupby("trip_date").size().rename("Số chuyến")
+        st.line_chart(daily)
+        st.markdown("#### Trạng thái chuyến xe")
+        st.dataframe(trips, use_container_width=True, hide_index=True)
+    else:
+        st.info("Chưa có dữ liệu lịch xe để lập báo cáo.")
+    if not shifts.empty:
+        st.markdown("#### Tổng hợp lịch làm việc")
+        summary = shifts.groupby(["full_name", "role"]).agg(
+            So_ca=("id", "count"),
+            So_ca_da_cham_cong=("check_in", lambda x: x.notna().sum()),
+        ).reset_index()
+        st.dataframe(summary, use_container_width=True, hide_index=True)
+    if not trips.empty or not shifts.empty:
+        sheets = {}
+        if not trips.empty:
+            sheets["Bao_cao_xe"] = trips
+        if not shifts.empty:
+            sheets["Bao_cao_nhan_su"] = shifts
+        st.download_button("⬇️ Tải báo cáo vận hành Excel", excel_download(sheets),
+                           "bao_cao_van_hanh.xlsx",
+                           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+st.divider()
+st.caption("Lưu ý dữ liệu: phiên bản hiện tại lưu lịch xe, nhân viên và chấm công trong SQLite tại thư mục ứng dụng. Với Streamlit Community Cloud, bộ nhớ tệp có thể bị làm mới khi ứng dụng khởi động lại hoặc triển khai lại; để lưu dữ liệu lâu dài và nhiều người dùng đồng thời, nên kết nối cơ sở dữ liệu ngoài như Supabase/PostgreSQL.")
