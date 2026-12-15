@@ -388,6 +388,175 @@ elif page == "Lịch xuất xe 2 tấn":
                     conn.commit()
                 st.success(f"Đã xóa chuyến xe #{selected_trip}.")
                 st.rerun()
+
+            st.markdown("#### Chỉnh sửa lịch xe đã tạo")
+            selected_row = view[view["id"] == selected_trip].iloc[0]
+            existing_stops = read_table(
+                "SELECT * FROM trip_stops WHERE trip_id=? ORDER BY sequence_no",
+                (int(selected_trip),),
+            )
+            default_stop_count = max(1, len(existing_stops))
+            edit_stop_count = st.number_input(
+                "Số điểm lấy/giao hàng cần có",
+                min_value=1,
+                max_value=20,
+                value=default_stop_count,
+                step=1,
+                key=f"edit_stop_count_{selected_trip}",
+            )
+            edit_driver_options = staff[staff["role"].str.contains(
+                "tài xế|tai xe|driver", case=False, na=False
+            )]["full_name"].tolist() if not staff.empty else []
+            current_driver = selected_row["driver_name"] or "Chưa phân công"
+            if current_driver != "Chưa phân công" and current_driver not in edit_driver_options:
+                edit_driver_options = [current_driver] + edit_driver_options
+            edit_driver_options = ["Chưa phân công"] + [
+                name for name in edit_driver_options if name != "Chưa phân công"
+            ]
+
+            with st.form(f"edit_trip_form_{selected_trip}"):
+                st.caption("Có thể thay đổi thông tin xe, tài xế, tuyến đường, số kiện, trọng lượng, các điểm lấy/giao và mã vận đơn.")
+                e1, e2, e3 = st.columns(3)
+                edit_date = e1.date_input(
+                    "Ngày xuất xe",
+                    value=date.fromisoformat(str(selected_row["trip_date"])),
+                    key=f"edit_date_{selected_trip}",
+                )
+                edit_departure = e2.time_input(
+                    "Giờ xuất dự kiến",
+                    value=time.fromisoformat(str(selected_row["departure_time"])),
+                    key=f"edit_departure_{selected_trip}",
+                )
+                edit_plate = e3.text_input(
+                    "Biển số xe",
+                    value=str(selected_row["vehicle_plate"] or ""),
+                    key=f"edit_plate_{selected_trip}",
+                )
+                e4, e5 = st.columns(2)
+                edit_driver = e4.selectbox(
+                    "Tài xế",
+                    edit_driver_options,
+                    index=edit_driver_options.index(current_driver),
+                    key=f"edit_driver_{selected_trip}",
+                )
+                edit_phone = e5.text_input(
+                    "Số điện thoại tài xế",
+                    value=str(selected_row["driver_phone"] or ""),
+                    key=f"edit_phone_{selected_trip}",
+                )
+                e6, e7 = st.columns(2)
+                edit_route = e6.text_input(
+                    "Tuyến đường / điểm giao nhận",
+                    value=str(selected_row["route"] or ""),
+                    key=f"edit_route_{selected_trip}",
+                )
+                edit_coordinator = e7.text_input(
+                    "Người điều phối",
+                    value=str(selected_row["coordinator"] or ""),
+                    key=f"edit_coordinator_{selected_trip}",
+                )
+                e8, e9 = st.columns(2)
+                edit_packages = e8.number_input(
+                    "Số kiện",
+                    min_value=0,
+                    step=1,
+                    value=int(selected_row["cargo_packages"] or 0),
+                    key=f"edit_packages_{selected_trip}",
+                )
+                edit_weight = e9.number_input(
+                    "Trọng lượng (kg)",
+                    min_value=0.0,
+                    step=10.0,
+                    value=float(selected_row["cargo_weight"] or 0),
+                    key=f"edit_weight_{selected_trip}",
+                )
+                edit_note = st.text_area(
+                    "Ghi chú chung của chuyến xe",
+                    value=str(selected_row["note"] or ""),
+                    key=f"edit_note_{selected_trip}",
+                )
+                edited_stop_rows = []
+                for stop_no in range(int(edit_stop_count)):
+                    old_stop = existing_stops.iloc[stop_no] if stop_no < len(existing_stops) else None
+                    old_kind = str(old_stop["stop_type"]) if old_stop is not None else "Lấy hàng"
+                    old_location = str(old_stop["location"]) if old_stop is not None else ""
+                    old_codes = str(old_stop["waybill_codes"] or "") if old_stop is not None else ""
+                    old_stop_note = str(old_stop["note"] or "") if old_stop is not None else ""
+                    st.markdown(f"**Điểm {stop_no + 1}**")
+                    es1, es2 = st.columns([1, 2])
+                    edit_kind = es1.selectbox(
+                        "Loại điểm",
+                        ["Lấy hàng", "Giao hàng"],
+                        index=0 if old_kind == "Lấy hàng" else 1,
+                        key=f"edit_stop_kind_{selected_trip}_{stop_no}",
+                    )
+                    edit_location = es2.text_input(
+                        "Địa chỉ / tên điểm",
+                        value=old_location,
+                        key=f"edit_stop_location_{selected_trip}_{stop_no}",
+                    )
+                    edit_codes = st.text_area(
+                        "Mã vận đơn tại điểm này",
+                        value=old_codes,
+                        height=68,
+                        key=f"edit_stop_codes_{selected_trip}_{stop_no}",
+                    )
+                    edit_stop_note = st.text_input(
+                        "Ghi chú điểm",
+                        value=old_stop_note,
+                        key=f"edit_stop_note_{selected_trip}_{stop_no}",
+                    )
+                    edited_stop_rows.append((
+                        stop_no + 1, edit_kind, edit_location.strip(),
+                        edit_codes.strip(), edit_stop_note.strip()
+                    ))
+                save_edit = st.form_submit_button(
+                    "💾 Lưu chỉnh sửa lịch xe",
+                    type="primary",
+                    use_container_width=True,
+                )
+                if save_edit:
+                    missing_edit_locations = [
+                        str(i) for i, row in enumerate(edited_stop_rows, start=1)
+                        if not row[2]
+                    ]
+                    if not edit_plate.strip():
+                        st.error("Vui lòng nhập biển số xe.")
+                    elif missing_edit_locations:
+                        st.error("Vui lòng nhập địa chỉ/tên cho điểm: " + ", ".join(missing_edit_locations))
+                    else:
+                        with db() as conn:
+                            conn.execute("""UPDATE trips SET
+                                trip_date=?, departure_time=?, vehicle_plate=?,
+                                driver_name=?, driver_phone=?, route=?,
+                                cargo_packages=?, cargo_weight=?, coordinator=?, note=?
+                                WHERE id=?""",
+                                (
+                                    edit_date.isoformat(),
+                                    edit_departure.strftime("%H:%M"),
+                                    edit_plate.strip().upper(),
+                                    "" if edit_driver == "Chưa phân công" else edit_driver,
+                                    edit_phone.strip(),
+                                    edit_route.strip(),
+                                    int(edit_packages),
+                                    float(edit_weight),
+                                    edit_coordinator.strip(),
+                                    edit_note.strip(),
+                                    int(selected_trip),
+                                ),
+                            )
+                            conn.execute("DELETE FROM trip_stops WHERE trip_id=?", (int(selected_trip),))
+                            conn.executemany("""INSERT INTO trip_stops
+                                (trip_id, sequence_no, stop_type, location, waybill_codes, note)
+                                VALUES (?, ?, ?, ?, ?, ?)""",
+                                [
+                                    (int(selected_trip), seq, kind, location, codes, stop_note)
+                                    for seq, kind, location, codes, stop_note in edited_stop_rows
+                                ],
+                            )
+                            conn.commit()
+                        st.success(f"Đã cập nhật lịch xe #{selected_trip} và {len(edited_stop_rows)} điểm lấy/giao.")
+                        st.rerun()
         st.download_button("⬇️ Xuất lịch xe Excel", excel_download({"Lich_xe": view}), "lich_xe_2_tan.xlsx",
                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     else:
