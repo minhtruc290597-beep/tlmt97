@@ -172,7 +172,7 @@ if uploaded_file is not None:
 
     # --- HIỂN THỊ BÁO CÁO XUẤT KHO ---
     st.markdown("---")
-    st.markdown("### 🔴 TỔNG XUẤT KHO / 总出库")
+  st.markdown("### 🔴 TỔNG NHẬP KHO / 总入库")
     report_xuat = group_data(df_xuat)
     if not report_xuat.empty:
       st.dataframe(report_xuat, use_container_width=True)
@@ -181,7 +181,7 @@ if uploaded_file is not None:
 
     # --- HIỂN THỊ BÁO CÁO NHẬP KHO ---
     st.markdown("---")
-    st.markdown("### 🔵 TỔNG NHẬP KHO / 总入库")
+    st.markdown("### 🔵 TỔNG XUẤT KHO / 总出库")
     report_nhap = group_data(df_nhap)
     if not report_nhap.empty:
       st.dataframe(report_nhap, use_container_width=True)
