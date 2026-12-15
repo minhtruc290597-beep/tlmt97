@@ -2,6 +2,7 @@ import io
 import json
 import hashlib
 import sqlite3
+from pathlib import Path
 from datetime import date, datetime, time, timedelta
 
 import pandas as pd
@@ -245,6 +246,20 @@ st.markdown("""
     section[data-testid="stSidebar"] {border-right: 1px solid rgba(128,128,128,.18);}
 </style>
 """, unsafe_allow_html=True)
+
+# Màn hình giới thiệu: xem video trước khi vào hệ thống
+INTRO_VIDEO_PATH = Path(__file__).parent / "1797315229319_133238638303807526_3503084384344407394.mp4"
+if not st.session_state.get("intro_completed", False):
+    st.markdown("<div style='text-align:center;padding:24px 0 8px;'><h1>📦 CHÀO MỪNG ĐẾN VỚI HỆ THỐNG QUẢN LÝ KHO</h1><p>Vui lòng xem video giới thiệu trước khi tiếp tục.</p></div>", unsafe_allow_html=True)
+    if INTRO_VIDEO_PATH.exists():
+        st.video(str(INTRO_VIDEO_PATH), autoplay=True, muted=True)
+        watched = st.checkbox("Tôi đã xem xong video giới thiệu")
+        if st.button("VÀO HỆ THỐNG", type="primary", use_container_width=True, disabled=not watched):
+            st.session_state["intro_completed"] = True
+            st.rerun()
+    else:
+        st.error("Không tìm thấy video giới thiệu. Vui lòng kiểm tra file video trong repository GitHub.")
+    st.stop()
 
 st.title("📦 QUẢN LÝ KHO & ĐIỀU PHỐI VẬN TẢI")
 st.caption("Quản lý nhập – xuất kho • Lịch xe 2 tấn • Nhân sự • Chấm công • Báo cáo")
