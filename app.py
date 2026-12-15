@@ -374,6 +374,20 @@ elif page == "Lịch xuất xe 2 tấn":
                 execute("UPDATE trips SET status=? WHERE id=?", (new_status, int(selected_trip)))
                 st.success("Đã cập nhật trạng thái.")
                 st.rerun()
+
+            st.markdown("#### Xóa lịch xe")
+            st.warning("Xóa lịch xe sẽ xóa luôn các điểm lấy/giao và mã vận đơn đã lưu trong chuyến này.")
+            confirm_delete = st.checkbox(
+                f"Tôi xác nhận muốn xóa chuyến #{selected_trip}",
+                key=f"confirm_delete_trip_{selected_trip}",
+            )
+            if st.button("🗑️ Xóa lịch xe đã chọn", type="secondary", disabled=not confirm_delete):
+                with db() as conn:
+                    conn.execute("DELETE FROM trip_stops WHERE trip_id=?", (int(selected_trip),))
+                    conn.execute("DELETE FROM trips WHERE id=?", (int(selected_trip),))
+                    conn.commit()
+                st.success(f"Đã xóa chuyến xe #{selected_trip}.")
+                st.rerun()
         st.download_button("⬇️ Xuất lịch xe Excel", excel_download({"Lich_xe": view}), "lich_xe_2_tan.xlsx",
                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     else:
