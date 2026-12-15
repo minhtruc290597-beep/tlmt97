@@ -134,13 +134,26 @@ def find_col(df, candidates):
 
 
 def warehouse_reports(df, warehouse):
-    out_col = find_col(df, ["Bưu cục xuất", "Buu cuc xuat", "出发网点"])
-    in_col = find_col(df, ["Bưu cục nhập", "Buu cuc nhap", "到达网点"])
-    if not out_col or not in_col:
-        return None, None, "Không tìm thấy cột 'Bưu cục xuất' hoặc 'Bưu cục nhập'."
+    # Quy tắc chuẩn theo Sheet2:
+    # Bốc hàng bưu cục = Xuất kho; Dỡ hàng tuyến chính = Nhập kho.
+    scan_col = find_col(df, ["Tên bưu cục", "Ten buu cuc", "网点名称"])
+    operation_col = find_col(df, ["Loại bốc dỡ", "Loai boc do", "装卸类型"])
+    if not scan_col or not operation_col:
+        return None, None, "Theo quy tắc Sheet2, file cần có cột 'Tên bưu cục' và 'Loại bốc dỡ'."
 
-    outbound = df[df[out_col].astype(str).str.strip().str.casefold() == warehouse.strip().casefold()].copy()
-    inbound = df[df[in_col].astype(str).str.strip().str.casefold() == warehouse.strip().casefold()].copy()
+    scan_at_warehouse = df[
+        df[scan_col].astype(str).str.strip().str.casefold() == warehouse.strip().casefold()
+    ].copy()
+    operation = scan_at_warehouse[operation_col].astype(str).str.strip().str.casefold()
+
+    outbound = scan_at_warehouse[operation.isin(["bốc hàng bưu cục", "装车网点"])].copy()
+    inbound = scan_at_warehouse[operation.isin(["dỡ hàng tuyến chính", "卸车干线"])].copy()
+    unknown = scan_at_warehouse[~operation.isin([
+        "bốc hàng bưu cục", "装车网点", "dỡ hàng tuyến chính", "卸车干线"
+    ])]
+    if not unknown.empty:
+        values = sorted(unknown[operation_col].dropna().astype(str).unique().tolist())
+        return None, None, "Có giá trị 'Loại bốc dỡ' chưa được quy định trong Sheet2: " + ", ".join(values)
     return inbound, outbound, None
 
 
@@ -149,7 +162,7 @@ def make_summary(df):
         return pd.DataFrame()
     waybill = find_col(df, ["Mã vận đơn", "Ma van don", "运单号"])
     child = find_col(df, ["Mã đơn con", "Ma don con", "子单号"])
-    weight = find_col(df, ["Trọng lượng tính cước (kg)", "Trọng lượng thực tế", "重量", "Weight"])
+    weight = find_col(df, ["Trọng lượng tính cước (kg)", "Trọng lượng tính cước", "重量", "Weight", "Trọng lượng thực tế"])
     packages = find_col(df, ["Tổng số kiện", "Số kiện", "件数", "Packages"])
     dims = [c for c in [
         waybill,
@@ -256,7 +269,7 @@ if page == "Tổng quan":
 
 elif page == "Nhập – xuất kho":
     st.subheader("Lưu trữ nhập – xuất và theo dõi tồn kho")
-    st.caption("Tải Excel để lưu từng giao dịch, theo dõi chi tiết theo mã vận đơn và tổng hợp số kiện/trọng lượng theo kho.")
+    st.caption("Phân loại theo Sheet2: Bốc hàng bưu cục = Xuất kho; Dỡ hàng tuyến chính = Nhập kho. Kho được xác định bằng cột Tên bưu cục.")
 
     uploaded = st.file_uploader("Tải file Excel kho (.xlsx hoặc .xls)", type=["xlsx", "xls"], key="warehouse_excel_upload")
     if uploaded:
@@ -268,20 +281,21 @@ elif page == "Nhập – xuất kho":
             st.write("Xem trước dữ liệu nguồn")
             st.dataframe(raw.head(100), use_container_width=True, hide_index=True)
 
-            out_col = find_col(raw, ["Bưu cục xuất", "Buu cuc xuat", "出发网点"])
-            in_col = find_col(raw, ["Bưu cục nhập", "Buu cuc nhap", "到达网点"])
+            scan_col = find_col(raw, ["Tên bưu cục", "Ten buu cuc", "网点名称"])
+            operation_col = find_col(raw, ["Loại bốc dỡ", "Loai boc do", "装卸类型"])
             waybill_col = find_col(raw, ["Mã vận đơn", "Ma van don", "运单号"])
             packages_col = find_col(raw, ["Tổng số kiện", "Số kiện", "件数", "Packages"])
-            weight_col = find_col(raw, ["Trọng lượng thực tế", "Trọng lượng tính cước (kg)", "重量", "Weight"])
+            weight_col = find_col(raw, ["Trọng lượng tính cước (kg)", "Trọng lượng tính cước", "重量", "Weight", "Trọng lượng thực tế"])
 
-            if not out_col or not in_col:
-                st.error("File cần có cột 'Bưu cục xuất' và 'Bưu cục nhập' để xác định luồng nhập/xuất.")
+            if not scan_col or not operation_col:
+                st.error("File theo mẫu Sheet2 cần có cột 'Tên bưu cục' và 'Loại bốc dỡ'.")
             else:
-                locations = sorted(set(raw[out_col].dropna().astype(str).str.strip()) | set(raw[in_col].dropna().astype(str).str.strip()))
+                locations = sorted(raw[scan_col].dropna().astype(str).str.strip().unique().tolist())
                 locations = [x for x in locations if x and x.lower() != "nan"]
                 if locations:
                     default_idx = locations.index("HOCHIMINH CENTER") if "HOCHIMINH CENTER" in locations else 0
-                    warehouse = st.selectbox("Chọn bưu cục/kho cần lưu", locations, index=default_idx, key="warehouse_to_save")
+                    warehouse = st.selectbox("Chọn kho (theo cột Tên bưu cục)", locations, index=default_idx, key="warehouse_to_save")
+                    st.caption("Quy tắc Sheet2: Bốc hàng bưu cục = Xuất kho; Dỡ hàng tuyến chính = Nhập kho.")
                     inbound, outbound, error = warehouse_reports(raw, warehouse)
                     if error:
                         st.error(error)
@@ -330,7 +344,7 @@ elif page == "Nhập – xuất kho":
                             st.success(f"Đã lưu {inserted:,}/{len(rows_to_save):,} dòng mới. Dòng trùng dữ liệu đã được bỏ qua.")
                             st.rerun()
                 else:
-                    st.warning("Không tìm thấy tên bưu cục/kho trong hai cột xuất và nhập.")
+                    st.warning("Không tìm thấy tên kho trong cột 'Tên bưu cục'.")
         except Exception as exc:
             st.error(f"Không thể đọc hoặc lưu file Excel: {exc}")
 
