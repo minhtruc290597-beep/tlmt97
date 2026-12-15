@@ -1,4 +1,6 @@
 import io
+import json
+import hashlib
 import sqlite3
 from datetime import date, datetime, time, timedelta
 
@@ -64,6 +66,31 @@ def init_db():
                 status TEXT DEFAULT 'Đã xếp lịch',
                 note TEXT,
                 FOREIGN KEY(staff_id) REFERENCES staff(id)
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS import_batches (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                file_name TEXT NOT NULL,
+                warehouse TEXT NOT NULL,
+                imported_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                total_rows INTEGER DEFAULT 0,
+                inserted_rows INTEGER DEFAULT 0
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS inventory_transactions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                batch_id INTEGER,
+                transaction_type TEXT NOT NULL,
+                warehouse TEXT NOT NULL,
+                waybill TEXT NOT NULL,
+                packages REAL DEFAULT 0,
+                weight REAL DEFAULT 0,
+                row_data TEXT,
+                source_key TEXT NOT NULL UNIQUE,
+                imported_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY(batch_id) REFERENCES import_batches(id)
             )
         """)
         conn.execute("""
@@ -228,53 +255,127 @@ if page == "Tổng quan":
         st.info("Dữ liệu biểu đồ sẽ hiển thị sau khi tạo lịch xe.")
 
 elif page == "Nhập – xuất kho":
-    st.subheader("Tải dữ liệu và lập báo cáo nhập – xuất")
-    uploaded = st.file_uploader("Tải file Excel kho (.xlsx hoặc .xls)", type=["xlsx", "xls"])
+    st.subheader("Lưu trữ nhập – xuất và theo dõi tồn kho")
+    st.caption("Tải Excel để lưu từng giao dịch, theo dõi chi tiết theo mã vận đơn và tổng hợp số kiện/trọng lượng theo kho.")
+
+    uploaded = st.file_uploader("Tải file Excel kho (.xlsx hoặc .xls)", type=["xlsx", "xls"], key="warehouse_excel_upload")
     if uploaded:
         try:
             excel = pd.ExcelFile(uploaded)
-            sheet = st.selectbox("Chọn sheet dữ liệu", excel.sheet_names)
+            sheet = st.selectbox("Chọn sheet dữ liệu", excel.sheet_names, key="warehouse_excel_sheet")
             raw = clean_columns(pd.read_excel(uploaded, sheet_name=sheet))
             st.success(f"Đã đọc {len(raw):,} dòng và {len(raw.columns)} cột.")
             st.write("Xem trước dữ liệu nguồn")
             st.dataframe(raw.head(100), use_container_width=True, hide_index=True)
 
-            out_col = find_col(raw, ["Bưu cục xuất", "Buu cuc xuat"])
-            in_col = find_col(raw, ["Bưu cục nhập", "Buu cuc nhap"])
+            out_col = find_col(raw, ["Bưu cục xuất", "Buu cuc xuat", "出发网点"])
+            in_col = find_col(raw, ["Bưu cục nhập", "Buu cuc nhap", "到达网点"])
+            waybill_col = find_col(raw, ["Mã vận đơn", "Ma van don", "运单号"])
+            packages_col = find_col(raw, ["Tổng số kiện", "Số kiện", "件数", "Packages"])
+            weight_col = find_col(raw, ["Trọng lượng thực tế", "Trọng lượng tính cước (kg)", "重量", "Weight"])
+
             if not out_col or not in_col:
-                st.error("File cần có hai cột 'Bưu cục xuất' và 'Bưu cục nhập' để phân loại tự động.")
+                st.error("File cần có cột 'Bưu cục xuất' và 'Bưu cục nhập' để xác định luồng nhập/xuất.")
             else:
-                locations = sorted(set(raw[out_col].dropna().astype(str)) | set(raw[in_col].dropna().astype(str)))
-                default_idx = locations.index("HOCHIMINH CENTER") if "HOCHIMINH CENTER" in locations else 0
-                warehouse = st.selectbox("Chọn bưu cục/kho cần lập báo cáo", locations, index=default_idx)
-                inbound, outbound, error = warehouse_reports(raw, warehouse)
-                if error:
-                    st.error(error)
+                locations = sorted(set(raw[out_col].dropna().astype(str).str.strip()) | set(raw[in_col].dropna().astype(str).str.strip()))
+                locations = [x for x in locations if x and x.lower() != "nan"]
+                if locations:
+                    default_idx = locations.index("HOCHIMINH CENTER") if "HOCHIMINH CENTER" in locations else 0
+                    warehouse = st.selectbox("Chọn bưu cục/kho cần lưu", locations, index=default_idx, key="warehouse_to_save")
+                    inbound, outbound, error = warehouse_reports(raw, warehouse)
+                    if error:
+                        st.error(error)
+                    else:
+                        a, b = st.columns(2)
+                        a.metric("Số dòng nhập vào kho", len(inbound))
+                        b.metric("Số dòng xuất khỏi kho", len(outbound))
+                        tab1, tab2, tab3 = st.tabs(["Xem trước nhập", "Xem trước xuất", "Dữ liệu gốc"])
+                        with tab1:
+                            st.dataframe(make_summary(inbound), use_container_width=True, hide_index=True)
+                        with tab2:
+                            st.dataframe(make_summary(outbound), use_container_width=True, hide_index=True)
+                        with tab3:
+                            st.dataframe(raw, use_container_width=True, hide_index=True)
+
+                        if st.button("💾 Lưu dữ liệu nhập – xuất vào kho dữ liệu", type="primary", use_container_width=True):
+                            rows_to_save = []
+                            for txn_type, frame in [("Nhập", inbound), ("Xuất", outbound)]:
+                                for _, record in frame.iterrows():
+                                    row_dict = {str(k): (None if pd.isna(v) else v) for k, v in record.to_dict().items()}
+                                    waybill = str(record[waybill_col]).strip() if waybill_col and pd.notna(record[waybill_col]) else ""
+                                    if not waybill:
+                                        waybill = "CHUA_CO_MVD"
+                                    packages = pd.to_numeric(record[packages_col], errors="coerce") if packages_col else 0
+                                    weight = pd.to_numeric(record[weight_col], errors="coerce") if weight_col else 0
+                                    packages = 0.0 if pd.isna(packages) else float(packages)
+                                    weight = 0.0 if pd.isna(weight) else float(weight)
+                                    row_json = json.dumps(row_dict, ensure_ascii=False, default=str, sort_keys=True)
+                                    fingerprint = hashlib.sha256(f"{txn_type}|{warehouse}|{row_json}".encode("utf-8")).hexdigest()
+                                    rows_to_save.append((txn_type, warehouse, waybill, packages, weight, row_json, fingerprint))
+                            with db() as conn:
+                                cur = conn.execute(
+                                    "INSERT INTO import_batches (file_name, warehouse, total_rows) VALUES (?, ?, ?)",
+                                    (uploaded.name, warehouse, len(rows_to_save)),
+                                )
+                                batch_id = cur.lastrowid
+                                before = conn.total_changes
+                                conn.executemany("""INSERT OR IGNORE INTO inventory_transactions
+                                    (batch_id, transaction_type, warehouse, waybill, packages, weight, row_data, source_key)
+                                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                                    [(batch_id, typ, wh, wb, pkg, wt, data, key)
+                                     for typ, wh, wb, pkg, wt, data, key in rows_to_save])
+                                inserted = conn.total_changes - before
+                                conn.execute("UPDATE import_batches SET inserted_rows=? WHERE id=?", (inserted, batch_id))
+                                conn.commit()
+                            st.success(f"Đã lưu {inserted:,}/{len(rows_to_save):,} dòng mới. Dòng trùng dữ liệu đã được bỏ qua.")
+                            st.rerun()
                 else:
-                    a, b = st.columns(2)
-                    a.metric("Tổng dòng nhập", len(inbound))
-                    b.metric("Tổng dòng xuất", len(outbound))
-                    tab1, tab2, tab3 = st.tabs(["Báo cáo nhập kho", "Báo cáo xuất kho", "Dữ liệu gốc"])
-                    summary_in = make_summary(inbound)
-                    summary_out = make_summary(outbound)
-                    with tab1:
-                        st.dataframe(summary_in, use_container_width=True, hide_index=True)
-                        if not inbound.empty:
-                            st.caption(f"Tổng số kiện: {pd.to_numeric(inbound[find_col(inbound, ['Tổng số kiện', 'Số kiện'])], errors='coerce').fillna(0).sum():,.0f}" if find_col(inbound, ["Tổng số kiện", "Số kiện"]) else "Không có cột số kiện.")
-                    with tab2:
-                        st.dataframe(summary_out, use_container_width=True, hide_index=True)
-                    with tab3:
-                        st.dataframe(raw, use_container_width=True, hide_index=True)
-                    st.download_button(
-                        "⬇️ Tải báo cáo Excel nhập – xuất",
-                        data=excel_download({"Tong_nhap": summary_in, "Tong_xuat": summary_out, "Du_lieu_goc": raw}),
-                        file_name=f"bao_cao_nhap_xuat_{date.today().isoformat()}.xlsx",
-                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    )
+                    st.warning("Không tìm thấy tên bưu cục/kho trong hai cột xuất và nhập.")
         except Exception as exc:
-            st.error(f"Không thể đọc file Excel: {exc}")
+            st.error(f"Không thể đọc hoặc lưu file Excel: {exc}")
+
+    st.divider()
+    st.subheader("Dữ liệu đã lưu và tồn kho hiện tại")
+    saved = read_table("SELECT * FROM inventory_transactions ORDER BY imported_at DESC, id DESC")
+    if saved.empty:
+        st.info("Chưa có dữ liệu nhập – xuất được lưu. Hãy tải Excel và nhấn nút lưu ở phía trên.")
     else:
-        st.info("Tải file Excel để hệ thống tự phân loại dữ liệu nhập và xuất theo bưu cục đã chọn.")
+        warehouses = sorted(saved["warehouse"].dropna().unique().tolist())
+        selected_warehouse = st.selectbox("Lọc theo kho", warehouses, key="saved_inventory_warehouse")
+        wh_data = saved[saved["warehouse"] == selected_warehouse].copy()
+        inbound_saved = wh_data[wh_data["transaction_type"] == "Nhập"]
+        outbound_saved = wh_data[wh_data["transaction_type"] == "Xuất"]
+        total_in_packages = inbound_saved["packages"].sum()
+        total_out_packages = outbound_saved["packages"].sum()
+        total_in_weight = inbound_saved["weight"].sum()
+        total_out_weight = outbound_saved["weight"].sum()
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric("Tổng kiện nhập", f"{total_in_packages:,.0f}")
+        m2.metric("Tổng kiện xuất", f"{total_out_packages:,.0f}")
+        m3.metric("Tồn kiện", f"{total_in_packages-total_out_packages:,.0f}")
+        m4.metric("Tồn trọng lượng (kg)", f"{total_in_weight-total_out_weight:,.2f}")
+
+        detail = wh_data.groupby("waybill", dropna=False).agg(
+            So_lan_nhap=("transaction_type", lambda s: int((s == "Nhập").sum())),
+            So_lan_xuat=("transaction_type", lambda s: int((s == "Xuất").sum())),
+            Tong_kien_nhap=("packages", lambda s: float(s[wh_data.loc[s.index, "transaction_type"] == "Nhập"].sum())),
+            Tong_kien_xuat=("packages", lambda s: float(s[wh_data.loc[s.index, "transaction_type"] == "Xuất"].sum())),
+            Tong_kg_nhap=("weight", lambda s: float(s[wh_data.loc[s.index, "transaction_type"] == "Nhập"].sum())),
+            Tong_kg_xuat=("weight", lambda s: float(s[wh_data.loc[s.index, "transaction_type"] == "Xuất"].sum())),
+        ).reset_index()
+        detail["Tồn kiện"] = detail["Tong_kien_nhap"] - detail["Tong_kien_xuat"]
+        detail["Tồn kg"] = detail["Tong_kg_nhap"] - detail["Tong_kg_xuat"]
+        detail = detail.rename(columns={"waybill": "Mã vận đơn"})
+        st.markdown("#### Tồn kho chi tiết theo mã vận đơn")
+        st.dataframe(detail, use_container_width=True, hide_index=True)
+        with st.expander("Lịch sử giao dịch đã lưu"):
+            st.dataframe(wh_data[["imported_at", "transaction_type", "waybill", "packages", "weight", "batch_id"]], use_container_width=True, hide_index=True)
+        st.download_button(
+            "⬇️ Xuất báo cáo nhập – xuất – tồn",
+            data=excel_download({"Ton_theo_ma_van_don": detail, "Giao_dich": wh_data}),
+            file_name=f"bao_cao_nhap_xuat_ton_{date.today().isoformat()}.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
 
 elif page == "Lịch xuất xe 2 tấn":
     st.subheader("Lịch điều phối xe 2 tấn")
