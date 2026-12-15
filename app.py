@@ -779,39 +779,205 @@ elif page == "Nhân viên & ca làm":
                            "lich_nhan_su.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 elif page == "Báo cáo":
-    st.subheader("Báo cáo vận hành")
-    trips = read_table("SELECT * FROM trips ORDER BY trip_date")
-    shifts = read_table("""SELECT s.*, p.full_name, p.role FROM shifts s
-                           JOIN staff p ON p.id=s.staff_id""")
-    if not trips.empty:
-        trips["trip_date"] = pd.to_datetime(trips["trip_date"])
-        c1, c2, c3 = st.columns(3)
-        c1.metric("Tổng chuyến xe", len(trips))
-        c2.metric("Tổng số kiện", f"{trips['cargo_packages'].sum():,.0f}")
-        c3.metric("Tổng trọng lượng", f"{trips['cargo_weight'].sum():,.1f} kg")
-        st.markdown("#### Số chuyến theo ngày")
-        daily = trips.groupby("trip_date").size().rename("Số chuyến")
-        st.line_chart(daily)
-        st.markdown("#### Trạng thái chuyến xe")
-        st.dataframe(trips, use_container_width=True, hide_index=True)
+    st.subheader("Báo cáo tổng hợp vận hành kho")
+    st.caption("Theo dõi lịch làm việc, tổng nhập – xuất kho và lịch xe theo khoảng ngày; có thể chỉnh sửa hoặc xóa lịch.")
+
+    date_col1, date_col2 = st.columns(2)
+    report_from = date_col1.date_input("Từ ngày", value=date.today().replace(day=1), key="report_from")
+    report_to = date_col2.date_input("Đến ngày", value=date.today(), key="report_to")
+    if report_from > report_to:
+        st.error("Ngày bắt đầu không được lớn hơn ngày kết thúc.")
     else:
-        st.info("Chưa có dữ liệu lịch xe để lập báo cáo.")
-    if not shifts.empty:
-        st.markdown("#### Tổng hợp lịch làm việc")
-        summary = shifts.groupby(["full_name", "role"]).agg(
-            So_ca=("id", "count"),
-            So_ca_da_cham_cong=("check_in", lambda x: x.notna().sum()),
-        ).reset_index()
-        st.dataframe(summary, use_container_width=True, hide_index=True)
-    if not trips.empty or not shifts.empty:
-        sheets = {}
-        if not trips.empty:
-            sheets["Bao_cao_xe"] = trips
-        if not shifts.empty:
-            sheets["Bao_cao_nhan_su"] = shifts
-        st.download_button("⬇️ Tải báo cáo vận hành Excel", excel_download(sheets),
-                           "bao_cao_van_hanh.xlsx",
-                           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        start_text = report_from.isoformat()
+        end_text = report_to.isoformat()
+
+        # Lịch xe trong khoảng ngày
+        report_trips = read_table(
+            "SELECT * FROM trips WHERE trip_date BETWEEN ? AND ? ORDER BY trip_date, departure_time",
+            (start_text, end_text),
+        )
+        st.markdown("### 1. Lịch xuất xe")
+        if not report_trips.empty:
+            t1, t2, t3 = st.columns(3)
+            t1.metric("Số chuyến xe", len(report_trips))
+            t2.metric("Tổng số kiện", f"{report_trips['cargo_packages'].sum():,.0f}")
+            t3.metric("Tổng trọng lượng", f"{report_trips['cargo_weight'].sum():,.1f} kg")
+            st.dataframe(
+                report_trips[["id", "trip_date", "departure_time", "vehicle_plate", "driver_name",
+                              "route", "cargo_packages", "cargo_weight", "status"]],
+                use_container_width=True, hide_index=True
+            )
+            trip_ids = report_trips["id"].astype(int).tolist()
+            edit_trip_id = st.selectbox(
+                "Chọn chuyến xe để chỉnh sửa hoặc xóa",
+                trip_ids,
+                format_func=lambda x: f"#{x} | {report_trips.loc[report_trips.id == x, 'trip_date'].iloc[0]} | {report_trips.loc[report_trips.id == x, 'vehicle_plate'].iloc[0]}",
+                key="report_edit_trip_id",
+            )
+            trip_row = report_trips[report_trips["id"] == edit_trip_id].iloc[0]
+            with st.expander("✏️ Chỉnh sửa lịch xe", expanded=False):
+                with st.form(f"report_trip_edit_{edit_trip_id}"):
+                    tc1, tc2, tc3 = st.columns(3)
+                    trip_edit_date = tc1.date_input("Ngày xuất xe", value=date.fromisoformat(str(trip_row["trip_date"])), key=f"r_trip_date_{edit_trip_id}")
+                    trip_edit_time = tc2.time_input("Giờ xuất", value=time.fromisoformat(str(trip_row["departure_time"])), key=f"r_trip_time_{edit_trip_id}")
+                    trip_edit_plate = tc3.text_input("Biển số xe", value=str(trip_row["vehicle_plate"] or ""), key=f"r_trip_plate_{edit_trip_id}")
+                    tc4, tc5 = st.columns(2)
+                    trip_edit_driver = tc4.text_input("Tài xế", value=str(trip_row["driver_name"] or ""), key=f"r_trip_driver_{edit_trip_id}")
+                    trip_edit_route = tc5.text_input("Tuyến đường", value=str(trip_row["route"] or ""), key=f"r_trip_route_{edit_trip_id}")
+                    tc6, tc7 = st.columns(2)
+                    trip_edit_packages = tc6.number_input("Số kiện", min_value=0, value=int(trip_row["cargo_packages"] or 0), step=1, key=f"r_trip_pkg_{edit_trip_id}")
+                    trip_edit_weight = tc7.number_input("Trọng lượng (kg)", min_value=0.0, value=float(trip_row["cargo_weight"] or 0), step=1.0, key=f"r_trip_weight_{edit_trip_id}")
+                    trip_edit_status = st.selectbox("Trạng thái", STATUSES, index=STATUSES.index(trip_row["status"]) if trip_row["status"] in STATUSES else 0, key=f"r_trip_status_{edit_trip_id}")
+                    trip_edit_note = st.text_input("Ghi chú", value=str(trip_row["note"] or ""), key=f"r_trip_note_{edit_trip_id}")
+                    if st.form_submit_button("Lưu chỉnh sửa chuyến xe", type="primary"):
+                        if not trip_edit_plate.strip():
+                            st.error("Vui lòng nhập biển số xe.")
+                        else:
+                            execute("""UPDATE trips SET trip_date=?, departure_time=?, vehicle_plate=?,
+                                driver_name=?, route=?, cargo_packages=?, cargo_weight=?, status=?, note=?
+                                WHERE id=?""",
+                                (trip_edit_date.isoformat(), trip_edit_time.strftime("%H:%M"),
+                                 trip_edit_plate.strip().upper(), trip_edit_driver.strip(), trip_edit_route.strip(),
+                                 int(trip_edit_packages), float(trip_edit_weight), trip_edit_status,
+                                 trip_edit_note.strip(), int(edit_trip_id)))
+                            st.success("Đã cập nhật lịch xe.")
+                            st.rerun()
+            confirm_trip_delete = st.checkbox("Xác nhận xóa chuyến xe đã chọn", key=f"report_confirm_trip_delete_{edit_trip_id}")
+            if st.button("🗑️ Xóa chuyến xe", disabled=not confirm_trip_delete, key=f"report_delete_trip_{edit_trip_id}"):
+                with db() as conn:
+                    conn.execute("DELETE FROM trip_stops WHERE trip_id=?", (int(edit_trip_id),))
+                    conn.execute("DELETE FROM trips WHERE id=?", (int(edit_trip_id),))
+                    conn.commit()
+                st.success("Đã xóa chuyến xe và các điểm lấy/giao liên quan.")
+                st.rerun()
+        else:
+            st.info("Không có lịch xe trong khoảng ngày đã chọn.")
+
+        st.divider()
+        # Nhập xuất tồn theo ngày quét trong dữ liệu nguồn
+        st.markdown("### 2. Tổng hợp nhập – xuất kho")
+        inventory = read_table("SELECT * FROM inventory_transactions ORDER BY id DESC")
+        if not inventory.empty:
+            def get_scan_date(row):
+                try:
+                    payload = json.loads(row["row_data"] or "{}")
+                    raw_date = payload.get("Thời gian quét") or payload.get("Ngày") or payload.get("日期")
+                    parsed = pd.to_datetime(raw_date, errors="coerce")
+                    if pd.notna(parsed):
+                        return parsed.date().isoformat()
+                except Exception:
+                    pass
+                return str(row["imported_at"])[:10]
+
+            inventory["report_date"] = inventory.apply(get_scan_date, axis=1)
+            inv_period = inventory[
+                (inventory["report_date"] >= start_text) & (inventory["report_date"] <= end_text)
+            ].copy()
+            if not inv_period.empty:
+                in_rows = inv_period[inv_period["transaction_type"] == "Nhập"]
+                out_rows = inv_period[inv_period["transaction_type"] == "Xuất"]
+                m1, m2, m3, m4 = st.columns(4)
+                m1.metric("Tổng kiện nhập", f"{in_rows['packages'].sum():,.0f}")
+                m2.metric("Tổng kiện xuất", f"{out_rows['packages'].sum():,.0f}")
+                m3.metric("Trọng lượng nhập", f"{in_rows['weight'].sum():,.2f} kg")
+                m4.metric("Trọng lượng xuất", f"{out_rows['weight'].sum():,.2f} kg")
+                by_warehouse = inv_period.groupby(["warehouse", "transaction_type"]).agg(
+                    So_giao_dich=("id", "count"), Tong_kien=("packages", "sum"), Tong_kg=("weight", "sum")
+                ).reset_index()
+                st.markdown("#### Chi tiết nhập – xuất theo kho")
+                st.dataframe(by_warehouse, use_container_width=True, hide_index=True)
+                st.markdown("#### Giao dịch theo mã vận đơn")
+                st.dataframe(
+                    inv_period[["report_date", "warehouse", "transaction_type", "waybill", "packages", "weight", "batch_id"]],
+                    use_container_width=True, hide_index=True
+                )
+                with st.expander("Lịch sử nhập – xuất kho"):
+                    st.dataframe(inv_period, use_container_width=True, hide_index=True)
+            else:
+                st.info("Không có giao dịch nhập – xuất trong khoảng ngày đã chọn.")
+        else:
+            st.info("Chưa có dữ liệu nhập – xuất kho.")
+
+        st.divider()
+        # Lịch làm việc nhân viên
+        st.markdown("### 3. Lịch làm việc nhân viên kho và tài xế")
+        report_shifts = read_table("""SELECT s.*, p.full_name, p.role
+            FROM shifts s JOIN staff p ON p.id=s.staff_id
+            WHERE s.work_date BETWEEN ? AND ?
+            ORDER BY s.work_date, s.start_time""", (start_text, end_text))
+        if not report_shifts.empty:
+            st.metric("Tổng ca làm trong kỳ", len(report_shifts))
+            st.dataframe(
+                report_shifts[["id", "work_date", "full_name", "role", "shift_name",
+                               "start_time", "end_time", "check_in", "check_out", "status", "note"]],
+                use_container_width=True, hide_index=True
+            )
+            shift_ids = report_shifts["id"].astype(int).tolist()
+            edit_shift_id = st.selectbox(
+                "Chọn ca làm để chỉnh sửa hoặc xóa",
+                shift_ids,
+                format_func=lambda x: f"#{x} | {report_shifts.loc[report_shifts.id == x, 'work_date'].iloc[0]} | {report_shifts.loc[report_shifts.id == x, 'full_name'].iloc[0]}",
+                key="report_edit_shift_id",
+            )
+            shift_row = report_shifts[report_shifts["id"] == edit_shift_id].iloc[0]
+            active_staff = read_table("SELECT id, full_name FROM staff WHERE active=1 ORDER BY full_name")
+            with st.expander("✏️ Chỉnh sửa lịch làm việc", expanded=False):
+                with st.form(f"report_shift_edit_{edit_shift_id}"):
+                    sc1, sc2, sc3 = st.columns(3)
+                    shift_edit_date = sc1.date_input("Ngày làm việc", value=date.fromisoformat(str(shift_row["work_date"])), key=f"r_shift_date_{edit_shift_id}")
+                    staff_ids = active_staff["id"].astype(int).tolist()
+                    current_staff_id = int(shift_row["staff_id"])
+                    if current_staff_id not in staff_ids:
+                        staff_ids.append(current_staff_id)
+                    shift_edit_staff = sc2.selectbox(
+                        "Nhân viên", staff_ids,
+                        index=staff_ids.index(current_staff_id),
+                        format_func=lambda x: active_staff.loc[active_staff.id == x, "full_name"].iloc[0] if x in active_staff["id"].values else f"Nhân viên #{x}",
+                        key=f"r_shift_staff_{edit_shift_id}"
+                    )
+                    shift_edit_name = sc3.selectbox("Ca làm", SHIFT_NAMES, index=SHIFT_NAMES.index(shift_row["shift_name"]) if shift_row["shift_name"] in SHIFT_NAMES else 0, key=f"r_shift_name_{edit_shift_id}")
+                    sc4, sc5 = st.columns(2)
+                    shift_edit_start = sc4.time_input("Giờ bắt đầu", value=time.fromisoformat(str(shift_row["start_time"])), key=f"r_shift_start_{edit_shift_id}")
+                    shift_edit_end = sc5.time_input("Giờ kết thúc", value=time.fromisoformat(str(shift_row["end_time"])), key=f"r_shift_end_{edit_shift_id}")
+                    shift_edit_note = st.text_input("Ghi chú", value=str(shift_row["note"] or ""), key=f"r_shift_note_{edit_shift_id}")
+                    if st.form_submit_button("Lưu chỉnh sửa lịch làm việc", type="primary"):
+                        if shift_edit_end <= shift_edit_start:
+                            st.error("Giờ kết thúc phải sau giờ bắt đầu.")
+                        else:
+                            execute("""UPDATE shifts SET work_date=?, staff_id=?, shift_name=?,
+                                start_time=?, end_time=?, note=? WHERE id=?""",
+                                (shift_edit_date.isoformat(), int(shift_edit_staff), shift_edit_name,
+                                 shift_edit_start.strftime("%H:%M"), shift_edit_end.strftime("%H:%M"),
+                                 shift_edit_note.strip(), int(edit_shift_id)))
+                            st.success("Đã cập nhật lịch làm việc.")
+                            st.rerun()
+            confirm_shift_delete = st.checkbox("Xác nhận xóa ca làm đã chọn", key=f"report_confirm_shift_delete_{edit_shift_id}")
+            if st.button("🗑️ Xóa ca làm", disabled=not confirm_shift_delete, key=f"report_delete_shift_{edit_shift_id}"):
+                execute("DELETE FROM shifts WHERE id=?", (int(edit_shift_id),))
+                st.success("Đã xóa ca làm.")
+                st.rerun()
+        else:
+            st.info("Không có lịch làm việc trong khoảng ngày đã chọn.")
+
+        # Xuất file báo cáo của đúng khoảng ngày
+        report_sheets = {}
+        if not report_trips.empty:
+            report_sheets["Lich_xe"] = report_trips
+        if not report_shifts.empty:
+            report_sheets["Lich_nhan_su"] = report_shifts
+        if not inventory.empty:
+            export_inventory = inventory[
+                (inventory["report_date"] >= start_text) & (inventory["report_date"] <= end_text)
+            ]
+            if not export_inventory.empty:
+                report_sheets["Nhap_xuat_kho"] = export_inventory
+        if report_sheets:
+            st.download_button(
+                "⬇️ Tải báo cáo tổng hợp Excel",
+                data=excel_download(report_sheets),
+                file_name=f"bao_cao_van_hanh_{start_text}_{end_text}.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            )
 
 st.divider()
 st.caption("Lưu ý dữ liệu: phiên bản hiện tại lưu lịch xe, nhân viên và chấm công trong SQLite tại thư mục ứng dụng. Với Streamlit Community Cloud, bộ nhớ tệp có thể bị làm mới khi ứng dụng khởi động lại hoặc triển khai lại; để lưu dữ liệu lâu dài và nhiều người dùng đồng thời, nên kết nối cơ sở dữ liệu ngoài như Supabase/PostgreSQL.")
