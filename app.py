@@ -247,16 +247,44 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-# Màn hình giới thiệu: xem video trước khi vào hệ thống
+# Màn hình giới thiệu: giữ video hiện tại và tự vào hệ thống khi video phát hết
 INTRO_VIDEO_PATH = Path(__file__).parent / "1797315229319_133238638303807526_3503084384344407394.mp4"
+
+# Trình phát gửi cờ qua URL khi video kết thúc; Streamlit đọc cờ ở lần tải lại này.
+if st.query_params.get("intro_done") == "1":
+    st.session_state["intro_completed"] = True
+    del st.query_params["intro_done"]
+
 if not st.session_state.get("intro_completed", False):
-    st.markdown("<div style='text-align:center;padding:24px 0 8px;'><h1>📦 CHÀO MỪNG ĐẾN VỚI HỆ THỐNG QUẢN LÝ KHO</h1><p>Vui lòng xem video giới thiệu trước khi tiếp tục.</p></div>", unsafe_allow_html=True)
+    st.markdown(
+        "<div style='text-align:center;padding:24px 0 8px;'>"
+        "<h1>📦 CHÀO MỪNG ĐẾN VỚI HỆ THỐNG QUẢN LÝ KHO</h1>"
+        "<p>Video giới thiệu sẽ tự động chuyển vào hệ thống khi phát xong.</p></div>",
+        unsafe_allow_html=True,
+    )
     if INTRO_VIDEO_PATH.exists():
-        st.video(str(INTRO_VIDEO_PATH), autoplay=True, muted=True)
-        watched = st.checkbox("Tôi đã xem xong video giới thiệu")
-        if st.button("VÀO HỆ THỐNG", type="primary", use_container_width=True, disabled=not watched):
-            st.session_state["intro_completed"] = True
-            st.rerun()
+        video_url = "https://raw.githubusercontent.com/minhtruc290597-beep/tlmt97/main/1797315229319_133238638303807526_3503084384344407394.mp4"
+        st.components.v1.html(
+            f"""
+            <div style="width:100%;background:#000;border-radius:14px;overflow:hidden;">
+              <video id="warehouse-intro" autoplay muted playsinline controls
+                     preload="auto" style="display:block;width:100%;height:auto;max-height:72vh;">
+                <source src="{video_url}" type="video/mp4">
+                Trình duyệt của bạn không hỗ trợ phát video.
+              </video>
+            </div>
+            <script>
+              const introVideo = document.getElementById("warehouse-intro");
+              introVideo.addEventListener("ended", () => {{
+                const nextUrl = new URL(window.parent.location.href);
+                nextUrl.searchParams.set("intro_done", "1");
+                window.parent.location.href = nextUrl.toString();
+              }});
+            </script>
+            """,
+            height=520,
+            scrolling=False,
+        )
     else:
         st.error("Không tìm thấy video giới thiệu. Vui lòng kiểm tra file video trong repository GitHub.")
     st.stop()
