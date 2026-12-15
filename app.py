@@ -170,27 +170,27 @@ if uploaded_file is not None:
       grouped.rename(columns={"Mã đơn con": "Số mã đơn con"}, inplace=True)
       return grouped
 
+  
     # --- HIỂN THỊ BÁO CÁO XUẤT KHO ---
     st.markdown("---")
-  st.markdown("### 🔴 TỔNG NHẬP KHO / 总入库")
+    st.markdown("### 🔴 TỔNG NHẬP KHO / 总入库")
     report_xuat = group_data(df_xuat)
     if not report_xuat.empty:
-      st.dataframe(report_xuat, use_container_width=True)
+        st.dataframe(report_xuat, use_container_width=True)
     else:
-      st.info("Không có dữ liệu xuất kho.")
+        st.info("Không có dữ liệu xuất kho.")
 
     # --- HIỂN THỊ BÁO CÁO NHẬP KHO ---
     st.markdown("---")
     st.markdown("### 🔵 TỔNG XUẤT KHO / 总出库")
     report_nhap = group_data(df_nhap)
     if not report_nhap.empty:
-      st.dataframe(report_nhap, use_container_width=True)
+        st.dataframe(report_nhap, use_container_width=True)
     else:
-      st.info("Không có dữ liệu nhập kho.")
+        st.info("Không có dữ liệu nhập kho.")
 
-  except Exception as e:
+except Exception as e:
     st.error(f"Đã xảy ra lỗi khi xử lý file: {e}")
 else:
-  # Hướng dẫn khi chưa có file
-  st.info("👆 Hãy bấm nút **Browse files** ở trên để tải file Excel vào hệ thống.")
-    
+    # Hướng dẫn khi chưa có file
+    st.info("👆 Hãy bấm nút **Browse files** ở trên để tải file Excel vào hệ thống.")
