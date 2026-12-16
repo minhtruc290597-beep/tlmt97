@@ -416,28 +416,46 @@ if not st.session_state.get("intro_completed", False):
                   const introVideo = document.getElementById("warehouse-intro");
                   let hasMovedOn = false;
 
+                  function getParentOrCurrentUrl() {{
+                    try {{
+                      if (window.top && window.top.location && window.top.location.href) {{
+                        return new URL(window.top.location.href);
+                      }}
+                    }} catch (e) {{}}
+                    try {{
+                      if (window.parent && window.parent.location && window.parent.location.href) {{
+                        return new URL(window.parent.location.href);
+                      }}
+                    }} catch (e) {{}}
+                    if (document.referrer) {{
+                      try {{
+                        return new URL(document.referrer);
+                      }} catch (e) {{}}
+                    }}
+                    return new URL(window.location.href);
+                  }}
+
                   function enterWarehouseSystem() {{
                     if (hasMovedOn) return;
                     hasMovedOn = true;
 
-                    const url = new URL(window.location.href);
-                    url.searchParams.set("intro_done", "1");
+                    const nextUrl = getParentOrCurrentUrl();
+                    nextUrl.searchParams.set("intro_done", "1");
+                    const targetHref = nextUrl.toString();
 
                     try {{
-                      if (window.top && window.top !== window) {{
-                        window.top.location.assign(url.toString());
-                        return;
-                      }}
-                    }} catch (err) {{}}
+                      const a = document.createElement("a");
+                      a.href = targetHref;
+                      a.target = "_top";
+                      a.rel = "noopener noreferrer";
+                      document.body.appendChild(a);
+                      a.click();
+                      return;
+                    }} catch (e) {{}}
 
                     try {{
-                      if (window.parent && window.parent !== window) {{
-                        window.parent.location.assign(url.toString());
-                        return;
-                      }}
-                    }} catch (err) {{}}
-
-                    window.location.assign(url.toString());
+                      window.open(targetHref, "_top");
+                    }} catch (e) {{}}
                   }}
 
                   document.getElementById("skip-intro")?.addEventListener("click", enterWarehouseSystem);
