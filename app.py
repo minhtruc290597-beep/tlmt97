@@ -272,26 +272,31 @@ if not st.session_state.get("intro_completed", False):
                   .intro-frame {{
                     position: relative;
                     width: 100%;
-                    height: 780px;
-                    min-height: 620px;
+                    height: 100vh;
+                    min-height: 650px;
                     background: #000;
                     overflow: hidden;
                     isolation: isolate;
                   }}
                   #warehouse-intro-bg {{
-                    position: absolute; inset: -3%;
-                    width: 106%; height: 106%;
+                    position: absolute; inset: -4%;
+                    width: 108%; height: 108%;
                     object-fit: cover;
                     object-position: center;
-                    filter: blur(28px) brightness(.52);
-                    transform: scale(1.04);
+                    filter: blur(32px) brightness(.48);
+                    transform: scale(1.05);
                     border: 0;
+                    pointer-events: none;
                   }}
                   #warehouse-intro {{
                     position: absolute; inset: 0;
                     display: block; width: 100%; height: 100%;
                     object-fit: contain; object-position: center center;
                     background: transparent; border: 0;
+                    z-index: 2;
+                  }}
+                  video::-webkit-media-controls {{
+                    opacity: 1 !important;
                   }}
                 </style>
               </head>
@@ -302,7 +307,7 @@ if not st.session_state.get("intro_completed", False):
                     <source src="{video_url}" type="video/mp4">
                   </video>
                   <video id="warehouse-intro" autoplay muted playsinline
-                         preload="auto" controls="false"
+                         preload="auto" controls
                          disablepictureinpicture
                          controlslist="nodownload noplaybackrate noremoteplayback">
                     <source src="{video_url}" type="video/mp4">
@@ -343,7 +348,7 @@ if not st.session_state.get("intro_completed", False):
               </body>
             </html>
             """,
-            height=780,
+            height=900,
             scrolling=False,
         )
     else:
