@@ -659,7 +659,7 @@ elif page == "Lịch xuất xe 2 tấn":
                     file_name=f"chi_tiet_diem_van_don_{date.today().isoformat()}.xlsx",
                     mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 )
-                     z-index: 5;
+                    z-index: 5;
                     display: flex;
                     gap: 10px;
                    }}
