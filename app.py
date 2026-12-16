@@ -250,8 +250,8 @@ if st.query_params.get("intro_done") == "1":
     st.rerun()
 if not st.session_state.get("intro_completed", False):
     if st.button("Bắt đầu kho", key="auto_enter_warehouse_btn"):
-    st.session_state["intro_completed"] = True
-    st.rerun()
+        st.session_state["intro_completed"] = True
+        st.rerun()
     st.markdown("""
         html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
             background-color: #000000 !important;
