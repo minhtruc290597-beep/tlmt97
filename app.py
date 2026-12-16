@@ -298,17 +298,26 @@ if not st.session_state.get("intro_completed", False):
       header[data-testid="stHeader"], div[data-testid="stToolbar"], div[data-testid="stDecoration"] {
         display: none !important;
       }
-      .stApp, .stApp > div, .main, .block-container, div[data-testid="stAppViewBlockContainer"] {
+      [data-testid="stAppViewContainer"], .stApp, .stApp > div, .main,
+      .block-container, div[data-testid="stAppViewBlockContainer"],
+      div[data-testid="stIFrame"], .stCustomComponentV1, .element-container {
         padding: 0 !important;
         margin: 0 !important;
+        top: 0 !important;
         max-width: 100% !important;
       }
-      iframe[title="st.components.v1.html"] {
+      div[data-testid="stIFrame"], div[data-testid="stIFrame"] > iframe, iframe {
         position: fixed !important;
-        inset: 0 !important;
+        top: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
         width: 100vw !important;
         height: 100vh !important;
         max-height: 100vh !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        transform: none !important;
         border: none !important;
         z-index: 99999 !important;
       }
@@ -333,16 +342,21 @@ if not st.session_state.get("intro_completed", False):
                     overflow: hidden;
                   }}
                   .intro-frame {{
-                 position: fixed;
-                 inset: 0;
-                 width: 100vw;
-                 height: 100dvh;
-                 background: #000;
-                 overflow: hidden;
-                 display: flex;
-                 align-items: center;
-                 justify-content: center;
-               }}
+                    position: fixed;
+                    top: 0;
+                    left: 0;
+                    right: 0;
+                    bottom: 0;
+                    margin: 0;
+                    padding: 0;
+                    width: 100vw;
+                    height: 100vh;
+                    background: #000;
+                    overflow: hidden;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                  }}
                #warehouse-intro {{
                  position: relative;
                  max-width: 100%;
