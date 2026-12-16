@@ -429,7 +429,7 @@ if not st.session_state.get("intro_completed", False):
                   document.getElementById("enter-intro").addEventListener("click", enterWarehouseSystem);
                   introVideo.addEventListener("ended", enterWarehouseSystem, {{ once: true }});
                   introVideo.addEventListener("error", enterWarehouseSystem, {{ once: true }});
-                  introVideo.play().catch(() => {{}});
+                  introVideo.play().catch(() => {{}});const introBg = document.getElementById("warehouse-intro-bg");if (introBg) introBg.play().catch(() => {{}});
                 </script>
               </body>
             </html>
