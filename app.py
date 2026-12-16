@@ -266,23 +266,69 @@ if not st.session_state.get("intro_completed", False):
         video_url = "https://raw.githubusercontent.com/minhtruc290597-beep/tlmt97/main/1797315229319_133238638303807526_3503084384344407394.mp4"
         st.components.v1.html(
             f"""
-            <div style="width:100%;background:#000;border-radius:14px;overflow:hidden;">
-              <video id="warehouse-intro" autoplay muted playsinline
-                     preload="auto" style="display:block;width:100%;height:auto;max-height:72vh;">
-                <source src="{video_url}" type="video/mp4">
-                Trình duyệt của bạn không hỗ trợ phát video.
-              </video>
-            </div>
             <script>
-              const introVideo = document.getElementById("warehouse-intro");
-              introVideo.addEventListener("ended", () => {{
-                const nextUrl = new URL(window.parent.location.href);
-                nextUrl.searchParams.set("intro_done", "1");
-                window.parent.location.href = nextUrl.toString();
-              }});
+              (() => {{
+                const videoUrl = "{video_url}";
+                const finishIntro = () => {{
+                  const nextUrl = new URL(window.parent.location.href);
+                  nextUrl.searchParams.set("intro_done", "1");
+                  window.parent.location.href = nextUrl.toString();
+                }};
+
+                try {{
+                  const doc = window.parent.document;
+                  const oldLayer = doc.getElementById("warehouse-intro-fullscreen");
+                  if (oldLayer) oldLayer.remove();
+
+                  const layer = doc.createElement("div");
+                  layer.id = "warehouse-intro-fullscreen";
+                  layer.style.cssText = [
+                    "position:fixed", "inset:0", "width:100vw", "height:100vh",
+                    "background:#000", "z-index:2147483647", "display:flex",
+                    "align-items:center", "justify-content:center", "overflow:hidden"
+                  ].join(";");
+
+                  const video = doc.createElement("video");
+                  video.id = "warehouse-intro";
+                  video.autoplay = true;
+                  video.muted = true;
+                  video.playsInline = true;
+                  video.preload = "auto";
+                  video.controls = false;
+                  video.setAttribute("disablepictureinpicture", "");
+                  video.setAttribute("controlslist", "nodownload noplaybackrate noremoteplayback");
+                  video.style.cssText = "width:100%;height:100%;object-fit:cover;background:#000;";
+                  const source = doc.createElement("source");
+                  source.src = videoUrl;
+                  source.type = "video/mp4";
+                  video.appendChild(source);
+                  layer.appendChild(video);
+                  doc.body.appendChild(layer);
+
+                  video.addEventListener("ended", finishIntro, {{ once:true }});
+                  video.addEventListener("error", () => {{
+                    layer.innerHTML = "<div style='color:white;font:16px Arial;padding:24px;text-align:center'>Không thể tải video giới thiệu. Vui lòng tải lại trang.</div>";
+                  }}, {{ once:true }});
+                  video.play().catch(() => {{
+                    // Một số trình duyệt có thể chặn tự phát; video vẫn ở chế độ tắt tiếng.
+                  }});
+                }} catch (error) {{
+                  // Fallback nếu trình duyệt không cho phép tạo lớp phủ ở trang chính.
+                  const video = document.createElement("video");
+                  video.src = videoUrl;
+                  video.autoplay = true;
+                  video.muted = true;
+                  video.playsInline = true;
+                  video.controls = false;
+                  video.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;object-fit:cover;background:#000;";
+                  document.body.appendChild(video);
+                  video.addEventListener("ended", finishIntro, {{ once:true }});
+                  video.play().catch(() => {{}});
+                }}
+              }})();
             </script>
             """,
-            height=520,
+            height=0,
             scrolling=False,
         )
     else:
