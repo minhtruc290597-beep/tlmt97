@@ -438,24 +438,51 @@ if not st.session_state.get("intro_completed", False):
                 </div>
                 <script>
                  const introVideo = document.getElementById("warehouse-intro");
+                  const introFrame = document.querySelector(".intro-frame");
                   const skipBtn = document.getElementById("skip-intro");
                   const enterBtn = document.getElementById("enter-intro");
                   let hasMovedOn = false;
+
+                  function getBaseUrl() {{
+                    try {{
+                      if (window.top && window.top.location && window.top.location.href) {{
+                        return new URL(window.top.location.href);
+                      }}
+                    }} catch (e) {{}}
+                    if (document.referrer) {{
+                      try {{
+                        return new URL(document.referrer);
+                      }} catch (e) {{}}
+                    }}
+                    return new URL(window.location.href);
+                  }}
 
                   function goToSystemNow() {{
                     if (hasMovedOn) return;
                     hasMovedOn = true;
 
+                    if (introFrame) {{
+                      introFrame.style.transition = "opacity 0.2s ease-out";
+                      introFrame.style.opacity = "0";
+                    }}
+
+                    const nextUrl = getBaseUrl();
+                    nextUrl.searchParams.set("intro_done", "1");
+                    const targetHref = nextUrl.toString();
+
                     try {{
-                      const topUrl = new URL(window.top.location.href);
-                      topUrl.searchParams.set("intro_done", "1");
-                      window.top.location.assign(topUrl.toString());
+                      const a = document.createElement("a");
+                      a.href = targetHref;
+                      a.target = "_top";
+                      a.rel = "noopener noreferrer";
+                      document.body.appendChild(a);
+                      a.click();
                       return;
                     }} catch (e) {{}}
 
-                    const curUrl = new URL(window.location.href);
-                    curUrl.searchParams.set("intro_done", "1");
-                    window.location.assign(curUrl.toString());
+                    try {{
+                      window.open(targetHref, "_top");
+                    }} catch (e) {{}}
                   }}
 
                   if (skipBtn) skipBtn.onclick = goToSystemNow;
