@@ -246,7 +246,7 @@ INTRO_VIDEO_PATH = Path(__file__).parent / "1797315229319_133238638303807526_350
 if st.query_params.get("intro_done") == "1":
     st.session_state["intro_completed"] = True
     st.query_params.clear()
-
+    st.rerun()
 if not st.session_state.get("intro_completed", False):
     st.markdown("""
     <style>
@@ -382,15 +382,23 @@ if not st.session_state.get("intro_completed", False):
                     border: 0;
                     z-index: 2;
                   }}
+                  .intro-actions {{
+                    position: fixed;
+                    right: 24px;
+                    bottom: 24px;
+                    z-index: 999999;
+                    display: flex;
+                    gap: 12px;
+                    pointer-events: auto;
+                  }}
                   .intro-actions button {{
-                    border: 1px solid rgba(255,255,255,0.25);
+                    border: 1px solid rgba(255, 255, 255, 0.35);
                     border-radius: 24px;
-                    padding: 12px 24px;
+                    padding: 12px 22px;
                     color: #fff;
-                    background: rgba(20, 20, 20, 0.82);
+                    background: rgba(20, 20, 20, 0.88);
                     font: 600 14px Arial, sans-serif;
                     cursor: pointer;
-                    backdrop-filter: blur(8px);
                   }}
                   .intro-actions button.primary {{
                     background: #e53935;
@@ -414,59 +422,63 @@ if not st.session_state.get("intro_completed", False):
                 </div>
                 <script>
                   const introVideo = document.getElementById("warehouse-intro");
+                  const skipBtn = document.getElementById("skip-intro");
+                  const enterBtn = document.getElementById("enter-intro");
                   let hasMovedOn = false;
 
-                  function getParentOrCurrentUrl() {{
+                  function buildTargetUrl() {{
                     try {{
                       if (window.top && window.top.location && window.top.location.href) {{
-                        return new URL(window.top.location.href);
+                        const u = new URL(window.top.location.href);
+                        u.searchParams.set("intro_done", "1");
+                        return u.toString();
                       }}
                     }} catch (e) {{}}
-                    try {{
-                      if (window.parent && window.parent.location && window.parent.location.href) {{
-                        return new URL(window.parent.location.href);
-                      }}
-                    }} catch (e) {{}}
-                    if (document.referrer) {{
-                      try {{
-                        return new URL(document.referrer);
-                      }} catch (e) {{}}
-                    }}
-                    return new URL(window.location.href);
+                    const fallback = new URL(window.location.href);
+                    fallback.searchParams.set("intro_done", "1");
+                    return fallback.toString();
                   }}
 
-                  function enterWarehouseSystem() {{
+                  function enterWarehouseSystem(ev) {{
+                    if (ev) {{
+                      ev.preventDefault();
+                      ev.stopPropagation();
+                    }}
                     if (hasMovedOn) return;
                     hasMovedOn = true;
 
-                    const nextUrl = getParentOrCurrentUrl();
-                    nextUrl.searchParams.set("intro_done", "1");
-                    const targetHref = nextUrl.toString();
+                    const targetHref = buildTargetUrl();
+                    const link = document.createElement("a");
+                    link.href = targetHref;
+                    link.target = "_top";
+                    link.rel = "noopener noreferrer";
+                    document.body.appendChild(link);
+                    link.click();
 
-                    try {{
-                      const a = document.createElement("a");
-                      a.href = targetHref;
-                      a.target = "_top";
-                      a.rel = "noopener noreferrer";
-                      document.body.appendChild(a);
-                      a.click();
-                      return;
-                    }} catch (e) {{}}
-
-                    try {{
-                      window.open(targetHref, "_top");
-                    }} catch (e) {{}}
+                    setTimeout(() => {{
+                      try {{
+                        window.top.location.replace(targetHref);
+                      }} catch (e) {{
+                        window.location.replace(targetHref);
+                      }}
+                    }}, 150);
                   }}
 
-                  document.getElementById("skip-intro")?.addEventListener("click", enterWarehouseSystem);
-                  document.getElementById("enter-intro")?.addEventListener("click", enterWarehouseSystem);
+                  if (skipBtn) {{
+                    skipBtn.onclick = enterWarehouseSystem;
+                    skipBtn.addEventListener("click", enterWarehouseSystem);
+                  }}
+                  if (enterBtn) {{
+                    enterBtn.onclick = enterWarehouseSystem;
+                    enterBtn.addEventListener("click", enterWarehouseSystem);
+                  }}
 
                   if (introVideo) {{
                     introVideo.loop = false;
                     introVideo.addEventListener("ended", enterWarehouseSystem, {{ once: true }});
                     introVideo.addEventListener("error", enterWarehouseSystem, {{ once: true }});
                     introVideo.addEventListener("timeupdate", () => {{
-                      if (!hasMovedOn && introVideo.duration > 0 && introVideo.currentTime >= introVideo.duration - 0.3) {{
+                      if (!hasMovedOn && introVideo.duration > 0 && introVideo.currentTime >= introVideo.duration - 0.25) {{
                         enterWarehouseSystem();
                       }}
                     }});
