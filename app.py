@@ -346,13 +346,19 @@ if not st.session_state.get("intro_completed", False):
                     inset: 0;
                     width: 100vw;
                     height: 100vh;
-                    margin: 0;
-                    padding: 0;
-                    background: #090314;
+                    background: #000;
                     overflow: hidden;
                     display: flex;
                     align-items: center;
                     justify-content: center;
+                    opacity: 1;
+                    transform: scale(1);
+                    transition: opacity 0.65s ease-out, transform 0.65s ease-out;
+                  }}
+                  .intro-frame.is-leaving {{
+                    opacity: 0;
+                    transform: scale(1.03);
+                    pointer-events: none;
                   }}
                   #warehouse-intro-bg {{
                     position: fixed;
@@ -439,11 +445,38 @@ if not st.session_state.get("intro_completed", False):
                     return fallback.toString();
                   }}
 
+                  const introFrame = document.querySelector(".intro-frame");
+
                   function enterWarehouseSystem(ev) {{
                     if (ev) {{
                       ev.preventDefault();
                       ev.stopPropagation();
                     }}
+                    if (hasMovedOn) return;
+                    hasMovedOn = true;
+
+                    if (introFrame) {{
+                      introFrame.classList.add("is-leaving");
+                    }}
+
+                    const targetHref = buildTargetUrl();
+                    setTimeout(() => {{
+                      const link = document.createElement("a");
+                      link.href = targetHref;
+                      link.target = "_top";
+                      link.rel = "noopener noreferrer";
+                      document.body.appendChild(link);
+                      link.click();
+
+                      setTimeout(() => {{
+                        try {{
+                          window.top.location.replace(targetHref);
+                        }} catch (e) {{
+                          window.location.replace(targetHref);
+                        }}
+                      }}, 120);
+                    }}, 450);
+                  }}
                     if (hasMovedOn) return;
                     hasMovedOn = true;
 
@@ -496,13 +529,20 @@ if not st.session_state.get("intro_completed", False):
         st.rerun()
     st.stop()
 
-st.markdown("""
-<style>
-    .block-container {padding-top: 1.4rem; padding-bottom: 2rem;}
-    [data-testid="stMetric"] {background: #f5f8fc; padding: 14px 16px; border-radius: 12px;}
-    section[data-testid="stSidebar"] {border-right: 1px solid rgba(128,128,128,.18);}
-</style>
-""", unsafe_allow_html=True)
+st.markdown(
+    """
+    <style>
+      [data-testid="stAppViewContainer"] {
+        animation: dashboardFadeIn 0.55s ease-out forwards;
+      }
+      @keyframes dashboardFadeIn {
+        from { opacity: 0; transform: translateY(6px); }
+        to   { opacity: 1; transform: translateY(0); }
+      }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
 st.title("📦 QUẢN LÝ KHO & ĐIỀU PHỐI VẬN TẢI")
 st.caption("Quản lý nhập – xuất kho • Lịch xe 2 tấn • Nhân sự • Chấm công • Báo cáo")
