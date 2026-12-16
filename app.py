@@ -282,6 +282,16 @@ if not st.session_state.get("intro_completed", False):
 
     if INTRO_VIDEO_PATH.exists():
         video_url = "https://raw.githubusercontent.com/minhtruc290597-beep/tlmt97/main/1797315229319_133238638303807526_3503084384344407394.mp4"
+        st.markdown(
+    """
+    <style>
+      [data-testid="stHeader"], [data-testid="stToolbar"] { display: none; }
+      .block-container { padding: 0 !important; margin: 0 !important; max-width: 100% !important; }
+      .stApp { overflow: hidden; }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
         st.components.v1.html(
             f"""
             <!doctype html>
@@ -294,28 +304,33 @@ if not st.session_state.get("intro_completed", False):
                     margin: 0 !important;
                     padding: 0 !important;
                     width: 100vw;
-                    height: 800vh;
+                    height: 720vh;
                     background: #000 !important;
                     overflow: hidden;
                   }}
                   .intro-frame {{
-                    position: fixed;
-                    inset: 0;
-                    width: 100vw;
-                    height: 100vh;
-                    background: #000;
-                    overflow: hidden;
-                  }}
-                  #warehouse-intro {{
-                    position: absolute;
-                    inset: 0;
-                    width: 100%;
-                    height: 100%;
-                    object-fit: contain;
-                    object-position: center;
-                    background: #000;
-                    border: 0;
-                  }}
+                 position: fixed;
+                 inset: 0;
+                 width: 100vw;
+                 height: 100dvh;
+                 background: #000;
+                 overflow: hidden;
+                 display: flex;
+                 align-items: center;
+                 justify-content: center;
+               }}
+               #warehouse-intro {{
+                 position: relative;
+                 max-width: 100%;
+                 max-height: 100%;
+                 width: 100%;
+                 height: 100%;
+                 object-fit: contain;
+                 object-position: center;
+                 background: transparent;
+                 border: 0;
+                 z-index: 2;
+               }}
                   .intro-actions {{
                     position: fixed;
                     right: 28px;
