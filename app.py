@@ -266,56 +266,79 @@ if not st.session_state.get("intro_completed", False):
                 <meta name="viewport" content="width=device-width, initial-scale=1">
                 <style>
                   html, body {{
-                    margin: 0; padding: 0; width: 100%; height: 100%;
-                    background: #000; overflow: hidden;
+                    margin: 0 !important; padding: 0 !important;
+                    width: 100%; height: 100%;
+                    background: #000 !important; overflow: hidden;
                   }}
                   .intro-frame {{
                     position: relative;
                     width: 100%;
-                    height: 100vh;
-                    min-height: 650px;
+                    height: 900px;
+                    min-height: 900px;
                     background: #000;
                     overflow: hidden;
-                    isolation: isolate;
                   }}
                   #warehouse-intro-bg {{
                     position: absolute; inset: -4%;
                     width: 108%; height: 108%;
                     object-fit: cover;
-                    object-position: center;
-                    filter: blur(32px) brightness(.48);
-                    transform: scale(1.05);
-                    border: 0;
+                    filter: blur(30px) brightness(.48);
+                    transform: scale(1.04);
                     pointer-events: none;
                   }}
                   #warehouse-intro {{
                     position: absolute; inset: 0;
-                    display: block; width: 100%; height: 100%;
-                    object-fit: contain; object-position: center center;
-                    background: transparent; border: 0;
-                    z-index: 2;
+                    width: 100%; height: 100%;
+                    object-fit: contain;
+                    object-position: center;
+                    background: transparent;
+                    border: 0;
                   }}
-                  video::-webkit-media-controls {{
-                    opacity: 1 !important;
+                  .intro-actions {{
+                    position: absolute;
+                    right: 24px;
+                    bottom: 24px;
+                    z-index: 5;
+                    display: flex;
+                    gap: 10px;
+                  }}
+                  .intro-actions button {{
+                    border: 0;
+                    border-radius: 24px;
+                    padding: 11px 22px;
+                    color: #fff;
+                    background: rgba(35,35,35,.78);
+                    font: 600 14px Arial, sans-serif;
+                    cursor: pointer;
+                    backdrop-filter: blur(8px);
+                  }}
+                  .intro-actions button.primary {{
+                    background: #e53935;
+                  }}
+                  @media (max-width: 700px) {{
+                    .intro-frame {{ height: 100vh; min-height: 100vh; }}
+                    .intro-actions {{ right: 14px; bottom: 18px; }}
                   }}
                 </style>
               </head>
               <body>
                 <div class="intro-frame">
-                  <video id="warehouse-intro-bg" autoplay muted loop playsinline
-                         preload="auto" aria-hidden="true">
+                  <video id="warehouse-intro-bg" autoplay muted loop playsinline preload="auto" aria-hidden="true">
                     <source src="{video_url}" type="video/mp4">
                   </video>
-                  <video id="warehouse-intro" autoplay muted playsinline
-                         preload="auto" controls
-                         disablepictureinpicture
-                         controlslist="nodownload noplaybackrate noremoteplayback">
+                  <video id="warehouse-intro" autoplay muted playsinline preload="auto"
+                         disablepictureinpicture controlslist="nodownload noplaybackrate noremoteplayback">
                     <source src="{video_url}" type="video/mp4">
                     Trình duyệt của bạn không hỗ trợ phát video.
                   </video>
+                  <div class="intro-actions">
+                    <button id="skip-intro" type="button">Bỏ qua</button>
+                    <button id="enter-intro" class="primary" type="button">Vào hệ thống</button>
+                  </div>
                 </div>
                 <script>
                   const introVideo = document.getElementById("warehouse-intro");
+                  const introBackground = document.getElementById("warehouse-intro-bg");
                   let hasMovedOn = false;
                   function enterWarehouseSystem() {{
                     if (hasMovedOn) return;
@@ -325,33 +348,27 @@ if not st.session_state.get("intro_completed", False):
                       nextUrl.searchParams.set("intro_done", "1");
                       window.parent.location.assign(nextUrl.toString());
                     }} catch (e) {{
-                      // Fallback: điều hướng cửa sổ hiện tại nếu không truy cập được trang cha.
                       const nextUrl = new URL(window.location.href);
                       nextUrl.searchParams.set("intro_done", "1");
                       window.location.assign(nextUrl.toString());
                     }}
                   }}
+                  document.getElementById("skip-intro").addEventListener("click", enterWarehouseSystem);
+                  document.getElementById("enter-intro").addEventListener("click", enterWarehouseSystem);
                   introVideo.addEventListener("ended", enterWarehouseSystem, {{ once: true }});
                   introVideo.addEventListener("error", () => {{
-                    document.body.innerHTML =
-                      "<div style='color:white;font:16px Arial;padding:24px;text-align:center'>" +
-                      "<p>Video chưa tải được hoặc file video không hợp lệ.</p>" +
-                      "<button id='enter-warehouse' style='padding:14px 24px;font-size:16px;cursor:pointer;border:0;border-radius:8px'>Vào hệ thống quản lý kho</button></div>";
-                    document.getElementById("enter-warehouse").addEventListener("click", enterWarehouseSystem);
+                    document.getElementById("skip-intro").style.display = "none";
+                    document.getElementById("enter-intro").textContent = "Vào hệ thống quản lý kho";
                   }}, {{ once: true }});
-                  const introBackground = document.getElementById("warehouse-intro-bg");
                   introBackground.play().catch(() => {{}});
-                  introVideo.play().catch(() => {{
-                    // Tự phát có thể bị trình duyệt hạn chế; video đã được đặt ở chế độ tắt tiếng.
-                  }});
+                  introVideo.play().catch(() => {{}});
                 </script>
               </body>
             </html>
             """,
             height=900,
             scrolling=False,
-        )
-    else:
+        )    else:
         st.warning("Không tìm thấy video giới thiệu. Bạn vẫn có thể vào hệ thống quản lý kho.")
         if st.button("Vào hệ thống quản lý kho", type="primary", use_container_width=True):
             st.session_state["intro_completed"] = True
