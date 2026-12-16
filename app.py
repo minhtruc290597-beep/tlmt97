@@ -247,7 +247,9 @@ if st.query_params.get("intro_done") == "1":
     st.session_state["intro_completed"] = True
     st.query_params.clear()
     st.rerun()
-if not st.session_state.get("intro_completed", False):
+if st.button("Vào hệ thống quản lý kho", key="btn_finish_intro_real"):
+    st.session_state["intro_completed"] = True
+    st.rerun()if not st.session_state.get("intro_completed", False):
     st.markdown("""
     <style>
         html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
@@ -443,11 +445,17 @@ if not st.session_state.get("intro_completed", False):
                   const enterBtn = document.getElementById("enter-intro");
                   let hasMovedOn = false;
 
-                  function appendDoneParam(rawHref) {{
-                    if (!rawHref) return null;
-                    const sep = rawHref.indexOf("?") === -1 ? "?" : "&";
-                    if (rawHref.indexOf("intro_done=1") !== -1) return rawHref;
-                    return rawHref + sep + "intro_done=1";
+                  function clickStreamlitEnterBtn() {{
+                    try {{
+                      const doc = window.parent && window.parent.document ? window.parent.document : document;
+                      const allBtns = Array.from(doc.querySelectorAll("button"));
+                      const target = allBtns.find((b) => (b.innerText || "").includes("Vào hệ thống quản lý kho"));
+                      if (target) {{
+                        target.click();
+                        return true;
+                      }}
+                    }} catch (e) {{}}
+                    return false;
                   }}
 
                   function goToSystemNow() {{
@@ -459,32 +467,9 @@ if not st.session_state.get("intro_completed", False):
                       introFrame.style.opacity = "0";
                     }}
 
-                    let href = null;
-                    try {{
-                      if (window.top && window.top.location && window.top.location.href) {{
-                        href = appendDoneParam(window.top.location.href);
-                        window.top.location.href = href;
-                        return;
-                      }}
-                    }} catch (e) {{}}
-
-                    try {{
-                      if (window.parent && window.parent.location && window.parent.location.href) {{
-                        href = appendDoneParam(window.parent.location.href);
-                        window.parent.location.href = href;
-                        return;
-                      }}
-                    }} catch (e) {{}}
-
-                    try {{
-                      href = appendDoneParam(document.referrer || window.location.href);
-                      const a = document.createElement("a");
-                      a.href = href;
-                      a.target = "_top";
-                      a.rel = "noopener noreferrer";
-                      document.body.appendChild(a);
-                      a.click();
-                    }} catch (e) {{}}
+                    if (!clickStreamlitEnterBtn()) {{
+                      setTimeout(clickStreamlitEnterBtn, 120);
+                    }}
                   }}
 
                   if (skipBtn) skipBtn.onclick = goToSystemNow;
