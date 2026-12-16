@@ -249,6 +249,9 @@ if st.query_params.get("intro_done") == "1":
     st.query_params.clear()
     st.rerun()
 if not st.session_state.get("intro_completed", False):
+    if st.button("Bắt đầu kho", key="auto_enter_warehouse_btn"):
+    st.session_state["intro_completed"] = True
+    st.rerun()
     st.markdown("""
         html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
             background-color: #000000 !important;
@@ -440,71 +443,48 @@ if not st.session_state.get("intro_completed", False):
 const introVideo = document.getElementById("warehouse-intro");
 const skipBtn = document.getElementById("skip-intro");
 const enterBtn = document.getElementById("enter-intro");
-let hasTriggered = false;
+let hasMoved = false;
 
-function buildDoneUrl(rawHref) {{
-  if (!rawHref) return null;
-  try {{
-    const u = new URL(rawHref);
-    u.searchParams.set("intro_done", "1");
-    return u.toString();
-  }} catch (e) {{
-    const sep = rawHref.includes("?") ? "&" : "?";
-    return rawHref.includes("intro_done=1")
-      ? rawHref
-      : rawHref + sep + "intro_done=1";
-  }}
-}}
+function triggerStreamlitBtn() {{
+  const docs = [];
+  try {{ if (window.parent && window.parent.document) docs.push(window.parent.document); }} catch (e) {{}}
+  try {{ if (window.top && window.top.document) docs.push(window.top.document); }} catch (e) {{}}
+  docs.push(document);
 
-function autoEnterSystem() {{
-  if (hasTriggered) return;
-  hasTriggered = true;
-
-  const frames = [window.top, window.parent, window];
-  for (const win of frames) {{
+  for (const d of docs) {{
     try {{
-      if (!win || !win.location || !win.location.href) continue;
-      const nextHref = buildDoneUrl(win.location.href);
-      if (!nextHref) continue;
-
-      try {{
-        win.location.replace(nextHref);
-        return;
-      }} catch (e1) {{}}
-
-      try {{
-        win.location.assign(nextHref);
-        return;
-      }} catch (e2) {{}}
-
-      try {{
-        win.location.href = nextHref;
-        return;
-      }} catch (e3) {{}}
+      const btns = Array.from(d.querySelectorAll("button"));
+      const target = btns.find((b) => (b.innerText || "").trim() === "Bắt đầu kho");
+      if (target) {{
+        target.click();
+        return true;
+      }}
     }} catch (e) {{}}
   }}
-
-  try {{
-    const fallbackHref = buildDoneUrl(document.referrer || window.location.href);
-    if (fallbackHref) {{
-      const a = document.createElement("a");
-      a.href = fallbackHref;
-      a.target = "_top";
-      a.rel = "noopener noreferrer";
-      document.body.appendChild(a);
-      a.click();
-    }}
-  }} catch (e) {{}}
+  return false;
 }}
 
-if (skipBtn) skipBtn.addEventListener("click", autoEnterSystem);
-if (enterBtn) enterBtn.addEventListener("click", autoEnterSystem);
+function finishIntro() {{
+  if (hasMoved) return;
+  hasMoved = true;
+
+  if (!triggerStreamlitBtn()) {{
+    setTimeout(triggerStreamlitBtn, 200);
+    setTimeout(triggerStreamlitBtn, 600);
+  }}
+}}
+
+if (skipBtn) skipBtn.addEventListener("click", finishIntro);
+if (enterBtn) enterBtn.addEventListener("click", finishIntro);
 
 if (introVideo) {{
   introVideo.loop = false;
+  introVideo.removeAttribute("loop");
   introVideo.muted = true;
-  introVideo.addEventListener("ended", autoEnterSystem, {{ once: true }});
-  introVideo.addEventListener("error", autoEnterSystem, {{ once: true }});
+  introVideo.addEventListener("ended", () => {{
+    try {{ introVideo.pause(); }} catch (e) {{}}
+    finishIntro();
+  }}, {{ once: true }});
   introVideo.play().catch(() => {{}});
 }}
                 </script>
