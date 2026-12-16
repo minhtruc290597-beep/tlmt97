@@ -328,7 +328,7 @@ if not st.session_state.get("intro_completed", False):
                     margin: 0 !important;
                     padding: 0 !important;
                     width: 100vw;
-                    height: 600vh;
+                    height: 100vh;
                     background: #000 !important;
                     overflow: hidden;
                   }}
@@ -417,7 +417,7 @@ if not st.session_state.get("intro_completed", False):
               </body>
             </html>
             """,
-            height=1000,
+            height=720,
             scrolling=False,
         )
     else:
