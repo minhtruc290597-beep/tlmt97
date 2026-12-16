@@ -637,11 +637,11 @@ elif page == "Nhập – xuất kho":
                         b.metric("Số dòng xuất khỏi kho", len(outbound))
                         tab1, tab2, tab3 = st.tabs(["Xem trước nhập", "Xem trước xuất", "Dữ liệu gốc"])
                         with tab1:
-    st.dataframe(make_summary(inbound), use_container_width=True, hide_index=True, key="df_inbound_summary")
-with tab2:
-    st.dataframe(make_summary(outbound), use_container_width=True, hide_index=True, key="df_outbound_summary")
-with tab3:
-    st.dataframe(raw, use_container_width=True, hide_index=True, key="df_raw_data")
+                        st.dataframe(make_summary(inbound), use_container_width=True, hide_index=True, key="df_inbound_summary")
+                        with tab2:
+                        st.dataframe(make_summary(outbound), use_container_width=True, hide_index=True, key="df_outbound_summary")
+                        with tab3:
+                        st.dataframe(raw, use_container_width=True, hide_index=True, key="df_raw_data")
 
 if st.button(
     "💾 Lưu dữ liệu nhập – xuất vào kho dữ liệu",
