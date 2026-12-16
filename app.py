@@ -360,19 +360,19 @@ if not st.session_state.get("intro_completed", False):
                     width: 100vw;
                     height: 100vh;
                     object-fit: cover;
-                    transform: scale(1.12);
+                    transform: scale(1.15);
                     filter: blur(26px) brightness(0.55);
                     pointer-events: none;
                     z-index: 1;
                   }}
                   #warehouse-intro {{
                     position: relative;
+                    width: auto;
                     max-width: 100%;
-                    max-height: 100%;
-                    width: 100%;
                     height: 100%;
+                    margin: 0 auto;
                     object-fit: contain;
-                    object-position: center;
+                    object-position: center center;
                     background: transparent;
                     border: 0;
                     z-index: 2;
