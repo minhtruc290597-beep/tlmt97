@@ -294,7 +294,7 @@ if not st.session_state.get("intro_completed", False):
                     margin: 0 !important;
                     padding: 0 !important;
                     width: 100vw;
-                    height: 100vh;
+                    height: 800vh;
                     background: #000 !important;
                     overflow: hidden;
                   }}
@@ -311,7 +311,7 @@ if not st.session_state.get("intro_completed", False):
                     inset: 0;
                     width: 100%;
                     height: 100%;
-                    object-fit: cover;
+                    object-fit: contain;
                     object-position: center;
                     background: #000;
                     border: 0;
@@ -320,7 +320,7 @@ if not st.session_state.get("intro_completed", False):
                     position: fixed;
                     right: 28px;
                     bottom: 28px;
-                    z-index: 10;
+                    z-index: 20;
                     display: flex;
                     gap: 12px;
                   }}
