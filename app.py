@@ -359,6 +359,16 @@ if not st.session_state.get("intro_completed", False):
                     opacity: 0;
                     transform: scale(1.03);
                     pointer-events: none;
+                  }} #fade-black-overlay {{
+                    position: fixed;
+                    inset: 0;
+                    width: 100vw;
+                    height: 100vh;
+                    background: #000;
+                    opacity: 0;
+                    pointer-events: none;
+                    transition: opacity 0.5s ease-in-out;
+                    z-index: 50;
                   }}
                   #warehouse-intro-bg {{
                     position: fixed;
@@ -427,12 +437,20 @@ if not st.session_state.get("intro_completed", False):
                   </div>
                 </div>
                 <script>
-                  const introVideo = document.getElementById("warehouse-intro");
-                  const introFrame = document.querySelector(".intro-frame");
+                 const introVideo = document.getElementById("warehouse-intro");
+                  const fadeOverlay = document.getElementById("fade-black-overlay");
                   const skipBtn = document.getElementById("skip-intro");
                   const enterBtn = document.getElementById("enter-intro");
                   let hasMovedOn = false;
-                  let isFading = false;
+                  let startedFade = false;
+
+                  function triggerFadeOut() {{
+                    if (startedFade) return;
+                    startedFade = true;
+                    if (fadeOverlay) {{
+                      fadeOverlay.style.opacity = "1";
+                    }}
+                  }}
 
                   function buildTargetUrl() {{
                     try {{
@@ -447,66 +465,58 @@ if not st.session_state.get("intro_completed", False):
                     return fallback.toString();
                   }}
 
-                  function redirectToDashboard() {{
+                  function goToSystemNow() {{
+                    if (hasMovedOn) return;
+                    hasMovedOn = true;
+                    triggerFadeOut();
+
                     const targetHref = buildTargetUrl();
                     try {{
-                      const link = document.createElement("a");
-                      link.href = targetHref;
-                      link.target = "_top";
-                      link.rel = "noopener noreferrer";
-                      document.body.appendChild(link);
-                      link.click();
+                      const a = document.createElement("a");
+                      a.href = targetHref;
+                      a.target = "_top";
+                      a.rel = "noopener noreferrer";
+                      document.body.appendChild(a);
+                      a.click();
                     }} catch (e) {{}}
 
                     try {{
                       if (window.top) {{
-                        window.top.location.href = targetHref;
+                        window.top.location.replace(targetHref);
                         return;
                       }}
                     }} catch (e) {{}}
 
-                    window.location.href = targetHref;
-                  }}
-
-                  function enterWarehouseSystem(ev) {{
-                    if (ev) {{
-                      ev.preventDefault();
-                      ev.stopPropagation();
-                    }}
-                    if (hasMovedOn) return;
-                    hasMovedOn = true;
-
-                    if (introFrame) {{
-                      introFrame.style.transition = "opacity 0.35s ease-out";
-                      introFrame.style.opacity = "0";
-                    }}
-
-                    setTimeout(redirectToDashboard, 250);
+                    window.location.replace(targetHref);
                   }}
 
                   if (skipBtn) {{
-                    skipBtn.onclick = enterWarehouseSystem;
+                    skipBtn.onclick = () => {{
+                      triggerFadeOut();
+                      setTimeout(goToSystemNow, 220);
+                    }};
                   }}
                   if (enterBtn) {{
-                    enterBtn.onclick = enterWarehouseSystem;
+                    enterBtn.onclick = () => {{
+                      triggerFadeOut();
+                      setTimeout(goToSystemNow, 220);
+                    }};
                   }}
 
                   if (introVideo) {{
                     introVideo.loop = false;
                     introVideo.addEventListener("timeupdate", () => {{
                       if (!introVideo.duration || introVideo.duration <= 0) return;
-                      const remaining = introVideo.duration - introVideo.currentTime;
-                      if (remaining <= 0.55 && !isFading && introFrame) {{
-                        isFading = true;
-                        introFrame.style.transition = "opacity 0.45s ease-out";
-                        introFrame.style.opacity = "0";
+                      const remain = introVideo.duration - introVideo.currentTime;
+                      if (remain <= 0.55) {{
+                        triggerFadeOut();
                       }}
-                      if (remaining <= 0.08 && !hasMovedOn) {{
-                        enterWarehouseSystem();
+                      if (remain <= 0.12) {{
+                        goToSystemNow();
                       }}
                     }});
-                    introVideo.addEventListener("ended", enterWarehouseSystem, {{ once: true }});
-                    introVideo.addEventListener("error", enterWarehouseSystem, {{ once: true }});
+                    introVideo.addEventListener("ended", goToSystemNow, {{ once: true }});
+                    introVideo.addEventListener("error", goToSystemNow, {{ once: true }});
                     introVideo.play().catch(() => {{}});
                   }}
                 </script>
