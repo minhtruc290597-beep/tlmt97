@@ -247,11 +247,8 @@ if st.query_params.get("intro_done") == "1":
     st.session_state["intro_completed"] = True
     st.query_params.clear()
     st.rerun()
-if st.button("Vào hệ thống quản lý kho", key="btn_finish_intro_real"):
-    st.session_state["intro_completed"] = True
-    st.rerun()if not st.session_state.get("intro_completed", False):
+if not st.session_state.get("intro_completed", False):
     st.markdown("""
-    <style>
         html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
             background-color: #000000 !important;
             margin: 0 !important;
