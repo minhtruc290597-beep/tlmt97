@@ -311,7 +311,10 @@ if not st.session_state.get("intro_completed", False):
                   introVideo.addEventListener("ended", enterWarehouseSystem, {{ once: true }});
                   introVideo.addEventListener("error", () => {{
                     document.body.innerHTML =
-                      "<div style='color:white;font:16px Arial;padding:24px;text-align:center'>Không tải được video. Vui lòng tải lại trang.</div>";
+                      "<div style='color:white;font:16px Arial;padding:24px;text-align:center'>" +
+                      "<p>Video chưa tải được hoặc file video không hợp lệ.</p>" +
+                      "<button id='enter-warehouse' style='padding:14px 24px;font-size:16px;cursor:pointer;border:0;border-radius:8px'>Vào hệ thống quản lý kho</button></div>";
+                    document.getElementById("enter-warehouse").addEventListener("click", enterWarehouseSystem);
                   }}, {{ once: true }});
                   introVideo.play().catch(() => {{
                     // Tự phát có thể bị trình duyệt hạn chế; video đã được đặt ở chế độ tắt tiếng.
@@ -324,7 +327,10 @@ if not st.session_state.get("intro_completed", False):
             scrolling=False,
         )
     else:
-        st.error("Không tìm thấy video giới thiệu. Vui lòng kiểm tra file video trong repository GitHub.")
+        st.warning("Không tìm thấy video giới thiệu. Bạn vẫn có thể vào hệ thống quản lý kho.")
+        if st.button("Vào hệ thống quản lý kho", type="primary", use_container_width=True):
+            st.session_state["intro_completed"] = True
+            st.rerun()
     st.stop()
 
 st.title("📦 QUẢN LÝ KHO & ĐIỀU PHỐI VẬN TẢI")
