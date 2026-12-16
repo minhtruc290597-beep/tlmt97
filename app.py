@@ -652,14 +652,13 @@ elif page == "Lịch xuất xe 2 tấn":
             if stop_details.empty:
                 st.info("Các chuyến cũ chưa có thông tin điểm lấy/giao. Có thể tạo chuyến mới để nhập nhiều điểm và mã vận đơn.")
             else:
-                st.dataframe(stop_details, use_container_width=True, hide_index=True)
+               st.dataframe(stop_details, use_container_width=True, hide_index=True)
                 st.download_button(
                     "⬇️ Xuất chi tiết điểm và mã vận đơn",
                     excel_download({"Chi_tiet_diem": stop_details}),
-                    .intro-actions {{
-                     position: absolute;
-                    right: 24px;
-                    bottom: 24px;
+                    file_name=f"chi_tiet_diem_van_don_{date.today().isoformat()}.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                )
                      z-index: 5;
                     display: flex;
                     gap: 10px;
