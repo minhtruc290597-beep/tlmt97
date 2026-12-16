@@ -437,76 +437,76 @@ if not st.session_state.get("intro_completed", False):
                   </div>
                 </div>
                 <script>
-                 const introVideo = document.getElementById("warehouse-intro");
+const introVideo = document.getElementById("warehouse-intro");
 const skipBtn = document.getElementById("skip-intro");
 const enterBtn = document.getElementById("enter-intro");
 let hasTriggered = false;
 
-function buildDoneUrl(rawHref) {
+function buildDoneUrl(rawHref) {{
   if (!rawHref) return null;
-  try {
+  try {{
     const u = new URL(rawHref);
     u.searchParams.set("intro_done", "1");
     return u.toString();
-  } catch (e) {
+  }} catch (e) {{
     const sep = rawHref.includes("?") ? "&" : "?";
     return rawHref.includes("intro_done=1")
       ? rawHref
       : rawHref + sep + "intro_done=1";
-  }
-}
+  }}
+}}
 
-function autoEnterSystem() {
+function autoEnterSystem() {{
   if (hasTriggered) return;
   hasTriggered = true;
 
   const frames = [window.top, window.parent, window];
-  for (const win of frames) {
-    try {
+  for (const win of frames) {{
+    try {{
       if (!win || !win.location || !win.location.href) continue;
       const nextHref = buildDoneUrl(win.location.href);
       if (!nextHref) continue;
 
-      try {
+      try {{
         win.location.replace(nextHref);
         return;
-      } catch (e1) {}
+      }} catch (e1) {{}}
 
-      try {
+      try {{
         win.location.assign(nextHref);
         return;
-      } catch (e2) {}
+      }} catch (e2) {{}}
 
-      try {
+      try {{
         win.location.href = nextHref;
         return;
-      } catch (e3) {}
-    } catch (e) {}
-  }
+      }} catch (e3) {{}}
+    }} catch (e) {{}}
+  }}
 
-  try {
+  try {{
     const fallbackHref = buildDoneUrl(document.referrer || window.location.href);
-    if (fallbackHref) {
+    if (fallbackHref) {{
       const a = document.createElement("a");
       a.href = fallbackHref;
       a.target = "_top";
       a.rel = "noopener noreferrer";
       document.body.appendChild(a);
       a.click();
-    }
-  } catch (e) {}
-}
+    }}
+  }} catch (e) {{}}
+}}
 
 if (skipBtn) skipBtn.addEventListener("click", autoEnterSystem);
 if (enterBtn) enterBtn.addEventListener("click", autoEnterSystem);
 
-if (introVideo) {
+if (introVideo) {{
   introVideo.loop = false;
   introVideo.muted = true;
-  introVideo.addEventListener("ended", autoEnterSystem, { once: true });
-  introVideo.addEventListener("error", autoEnterSystem, { once: true });
-  introVideo.play().catch(() => {});
-}
+  introVideo.addEventListener("ended", autoEnterSystem, {{ once: true }});
+  introVideo.addEventListener("error", autoEnterSystem, {{ once: true }});
+  introVideo.play().catch(() => {{}});
+}}
                 </script>
               </body>
             </html>
