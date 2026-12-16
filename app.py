@@ -267,7 +267,7 @@ if not st.session_state.get("intro_completed", False):
         st.components.v1.html(
             f"""
             <div style="width:100%;background:#000;border-radius:14px;overflow:hidden;">
-              <video id="warehouse-intro" autoplay muted playsinline controls
+              <video id="warehouse-intro" autoplay muted playsinline
                      preload="auto" style="display:block;width:100%;height:auto;max-height:72vh;">
                 <source src="{video_url}" type="video/mp4">
                 Trình duyệt của bạn không hỗ trợ phát video.
