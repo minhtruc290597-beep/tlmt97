@@ -656,7 +656,7 @@ elif page == "Lịch xuất xe 2 tấn":
                 st.download_button(
                     "⬇️ Xuất chi tiết điểm và mã vận đơn",
                     excel_download({"Chi_tiet_diem": stop_details}),
-
+.intro-actions {{
                     position: absolute;
                     right: 24px;
                     bottom: 24px;
