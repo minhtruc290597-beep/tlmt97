@@ -247,88 +247,80 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-# Màn hình giới thiệu: giữ video hiện tại và tự vào hệ thống khi video phát hết
+# Màn hình giới thiệu: tự phát video theo đúng tỷ lệ và tự chuyển vào hệ thống khi kết thúc
 INTRO_VIDEO_PATH = Path(__file__).parent / "1797315229319_133238638303807526_3503084384344407394.mp4"
 
-# Trình phát gửi cờ qua URL khi video kết thúc; Streamlit đọc cờ ở lần tải lại này.
+# Khi video kết thúc, trình phát thêm cờ vào URL; Streamlit đọc cờ và mở hệ thống.
 if st.query_params.get("intro_done") == "1":
     st.session_state["intro_completed"] = True
     del st.query_params["intro_done"]
 
 if not st.session_state.get("intro_completed", False):
-    st.markdown(
-        "<div style='text-align:center;padding:24px 0 8px;'>"
-        "<h1>📦 CHÀO MỪNG ĐẾN VỚI HỆ THỐNG QUẢN LÝ KHO</h1>"
-        "<p>Video giới thiệu sẽ tự động chuyển vào hệ thống khi phát xong.</p></div>",
-        unsafe_allow_html=True,
-    )
     if INTRO_VIDEO_PATH.exists():
         video_url = "https://raw.githubusercontent.com/minhtruc290597-beep/tlmt97/main/1797315229319_133238638303807526_3503084384344407394.mp4"
         st.components.v1.html(
             f"""
-            <script>
-              (() => {{
-                const videoUrl = "{video_url}";
-                const finishIntro = () => {{
-                  const nextUrl = new URL(window.parent.location.href);
-                  nextUrl.searchParams.set("intro_done", "1");
-                  window.parent.location.href = nextUrl.toString();
-                }};
-
-                try {{
-                  const doc = window.parent.document;
-                  const oldLayer = doc.getElementById("warehouse-intro-fullscreen");
-                  if (oldLayer) oldLayer.remove();
-
-                  const layer = doc.createElement("div");
-                  layer.id = "warehouse-intro-fullscreen";
-                  layer.style.cssText = [
-                    "position:fixed", "inset:0", "width:100vw", "height:100vh",
-                    "background:#000", "z-index:2147483647", "display:flex",
-                    "align-items:center", "justify-content:center", "overflow:hidden"
-                  ].join(";");
-
-                  const video = doc.createElement("video");
-                  video.id = "warehouse-intro";
-                  video.autoplay = true;
-                  video.muted = true;
-                  video.playsInline = true;
-                  video.preload = "auto";
-                  video.controls = false;
-                  video.setAttribute("disablepictureinpicture", "");
-                  video.setAttribute("controlslist", "nodownload noplaybackrate noremoteplayback");
-                  video.style.cssText = "width:100%;height:100%;object-fit:cover;background:#000;";
-                  const source = doc.createElement("source");
-                  source.src = videoUrl;
-                  source.type = "video/mp4";
-                  video.appendChild(source);
-                  layer.appendChild(video);
-                  doc.body.appendChild(layer);
-
-                  video.addEventListener("ended", finishIntro, {{ once:true }});
-                  video.addEventListener("error", () => {{
-                    layer.innerHTML = "<div style='color:white;font:16px Arial;padding:24px;text-align:center'>Không thể tải video giới thiệu. Vui lòng tải lại trang.</div>";
-                  }}, {{ once:true }});
-                  video.play().catch(() => {{
-                    // Một số trình duyệt có thể chặn tự phát; video vẫn ở chế độ tắt tiếng.
+            <!doctype html>
+            <html>
+              <head>
+                <meta name="viewport" content="width=device-width, initial-scale=1">
+                <style>
+                  html, body {{
+                    margin: 0; padding: 0; width: 100%; height: 100%;
+                    background: #000; overflow: hidden;
+                  }}
+                  .intro-frame {{
+                    width: 100%; height: 100vh; min-height: 320px;
+                    display: flex; align-items: center; justify-content: center;
+                    background: #000; overflow: hidden;
+                  }}
+                  #warehouse-intro {{
+                    display: block; width: 100%; height: 100%;
+                    object-fit: contain; object-position: center center;
+                    background: #000; border: 0;
+                  }}
+                </style>
+              </head>
+              <body>
+                <div class="intro-frame">
+                  <video id="warehouse-intro" autoplay muted playsinline
+                         preload="auto" controls="false"
+                         disablepictureinpicture
+                         controlslist="nodownload noplaybackrate noremoteplayback">
+                    <source src="{video_url}" type="video/mp4">
+                    Trình duyệt của bạn không hỗ trợ phát video.
+                  </video>
+                </div>
+                <script>
+                  const introVideo = document.getElementById("warehouse-intro");
+                  let hasMovedOn = false;
+                  function enterWarehouseSystem() {{
+                    if (hasMovedOn) return;
+                    hasMovedOn = true;
+                    try {{
+                      const nextUrl = new URL(window.parent.location.href);
+                      nextUrl.searchParams.set("intro_done", "1");
+                      window.parent.location.assign(nextUrl.toString());
+                    }} catch (e) {{
+                      // Fallback: điều hướng cửa sổ hiện tại nếu không truy cập được trang cha.
+                      const nextUrl = new URL(window.location.href);
+                      nextUrl.searchParams.set("intro_done", "1");
+                      window.location.assign(nextUrl.toString());
+                    }}
+                  }}
+                  introVideo.addEventListener("ended", enterWarehouseSystem, {{ once: true }});
+                  introVideo.addEventListener("error", () => {{
+                    document.body.innerHTML =
+                      "<div style='color:white;font:16px Arial;padding:24px;text-align:center'>Không tải được video. Vui lòng tải lại trang.</div>";
+                  }}, {{ once: true }});
+                  introVideo.play().catch(() => {{
+                    // Tự phát có thể bị trình duyệt hạn chế; video đã được đặt ở chế độ tắt tiếng.
                   }});
-                }} catch (error) {{
-                  // Fallback nếu trình duyệt không cho phép tạo lớp phủ ở trang chính.
-                  const video = document.createElement("video");
-                  video.src = videoUrl;
-                  video.autoplay = true;
-                  video.muted = true;
-                  video.playsInline = true;
-                  video.controls = false;
-                  video.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;object-fit:cover;background:#000;";
-                  document.body.appendChild(video);
-                  video.addEventListener("ended", finishIntro, {{ once:true }});
-                  video.play().catch(() => {{}});
-                }}
-              }})();
-            </script>
+                </script>
+              </body>
+            </html>
             """,
-            height=0,
+            height=780,
             scrolling=False,
         )
     else:
