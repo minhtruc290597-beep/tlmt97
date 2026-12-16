@@ -419,22 +419,41 @@ if not st.session_state.get("intro_completed", False):
                   function enterWarehouseSystem() {{
                     if (hasMovedOn) return;
                     hasMovedOn = true;
-                    const targetWin = window.top || window.parent;
-                    const nextUrl = new URL(targetWin.location.href);
-                    nextUrl.searchParams.set("intro_done", "1");
 
-                    const link = document.createElement("a");
-                    link.href = nextUrl.toString();
-                    link.target = "_top";
-                    document.body.appendChild(link);
-                    link.click();
+                    const url = new URL(window.location.href);
+                    url.searchParams.set("intro_done", "1");
+
+                    try {{
+                      if (window.top && window.top !== window) {{
+                        window.top.location.assign(url.toString());
+                        return;
+                      }}
+                    }} catch (err) {{}}
+
+                    try {{
+                      if (window.parent && window.parent !== window) {{
+                        window.parent.location.assign(url.toString());
+                        return;
+                      }}
+                    }} catch (err) {{}}
+
+                    window.location.assign(url.toString());
                   }}
 
-                  document.getElementById("skip-intro").addEventListener("click", enterWarehouseSystem);
-                  document.getElementById("enter-intro").addEventListener("click", enterWarehouseSystem);
-                  introVideo.addEventListener("ended", enterWarehouseSystem, {{ once: true }});
-                  introVideo.addEventListener("error", enterWarehouseSystem, {{ once: true }});
-                  introVideo.play().catch(() => {{}});const introBg = document.getElementById("warehouse-intro-bg");if (introBg) introBg.play().catch(() => {{}});
+                  document.getElementById("skip-intro")?.addEventListener("click", enterWarehouseSystem);
+                  document.getElementById("enter-intro")?.addEventListener("click", enterWarehouseSystem);
+
+                  if (introVideo) {{
+                    introVideo.loop = false;
+                    introVideo.addEventListener("ended", enterWarehouseSystem, {{ once: true }});
+                    introVideo.addEventListener("error", enterWarehouseSystem, {{ once: true }});
+                    introVideo.addEventListener("timeupdate", () => {{
+                      if (!hasMovedOn && introVideo.duration > 0 && introVideo.currentTime >= introVideo.duration - 0.3) {{
+                        enterWarehouseSystem();
+                      }}
+                    }});
+                    introVideo.play().catch(() => {{}});
+                  }}
                 </script>
               </body>
             </html>
