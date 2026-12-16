@@ -14,12 +14,13 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded",
 )
-
+if st.query_params.get("intro_done") == "1":
+    st.session_state["intro_completed"] = True
+    st.query_params.clear()
+    st.rerun()
 DB_PATH = "warehouse_management.db"
 STATUSES = ["Chờ chuẩn bị", "Đang xếp hàng", "Đã xuất bến", "Đã hoàn thành", "Hủy chuyến"]
 SHIFT_NAMES = ["Ca 1", "Ca 2", "Ca 3", "Tùy chỉnh"]
-
-
 def db():
     conn = sqlite3.connect(DB_PATH, check_same_thread=False)
     conn.row_factory = sqlite3.Row
