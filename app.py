@@ -443,18 +443,11 @@ if not st.session_state.get("intro_completed", False):
                   const enterBtn = document.getElementById("enter-intro");
                   let hasMovedOn = false;
 
-                  function getBaseUrl() {{
-                    try {{
-                      if (window.top && window.top.location && window.top.location.href) {{
-                        return new URL(window.top.location.href);
-                      }}
-                    }} catch (e) {{}}
-                    if (document.referrer) {{
-                      try {{
-                        return new URL(document.referrer);
-                      }} catch (e) {{}}
-                    }}
-                    return new URL(window.location.href);
+                  function appendDoneParam(rawHref) {{
+                    if (!rawHref) return null;
+                    const sep = rawHref.indexOf("?") === -1 ? "?" : "&";
+                    if (rawHref.indexOf("intro_done=1") !== -1) return rawHref;
+                    return rawHref + sep + "intro_done=1";
                   }}
 
                   function goToSystemNow() {{
@@ -466,22 +459,31 @@ if not st.session_state.get("intro_completed", False):
                       introFrame.style.opacity = "0";
                     }}
 
-                    const nextUrl = getBaseUrl();
-                    nextUrl.searchParams.set("intro_done", "1");
-                    const targetHref = nextUrl.toString();
+                    let href = null;
+                    try {{
+                      if (window.top && window.top.location && window.top.location.href) {{
+                        href = appendDoneParam(window.top.location.href);
+                        window.top.location.href = href;
+                        return;
+                      }}
+                    }} catch (e) {{}}
 
                     try {{
+                      if (window.parent && window.parent.location && window.parent.location.href) {{
+                        href = appendDoneParam(window.parent.location.href);
+                        window.parent.location.href = href;
+                        return;
+                      }}
+                    }} catch (e) {{}}
+
+                    try {{
+                      href = appendDoneParam(document.referrer || window.location.href);
                       const a = document.createElement("a");
-                      a.href = targetHref;
+                      a.href = href;
                       a.target = "_top";
                       a.rel = "noopener noreferrer";
                       document.body.appendChild(a);
                       a.click();
-                      return;
-                    }} catch (e) {{}}
-
-                    try {{
-                      window.open(targetHref, "_top");
                     }} catch (e) {{}}
                   }}
 
