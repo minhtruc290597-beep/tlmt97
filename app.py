@@ -428,9 +428,11 @@ if not st.session_state.get("intro_completed", False):
                 </div>
                 <script>
                   const introVideo = document.getElementById("warehouse-intro");
+                  const introFrame = document.querySelector(".intro-frame");
                   const skipBtn = document.getElementById("skip-intro");
                   const enterBtn = document.getElementById("enter-intro");
                   let hasMovedOn = false;
+                  let isFading = false;
 
                   function buildTargetUrl() {{
                     try {{
@@ -445,7 +447,26 @@ if not st.session_state.get("intro_completed", False):
                     return fallback.toString();
                   }}
 
-                  const introFrame = document.querySelector(".intro-frame");
+                  function redirectToDashboard() {{
+                    const targetHref = buildTargetUrl();
+                    try {{
+                      const link = document.createElement("a");
+                      link.href = targetHref;
+                      link.target = "_top";
+                      link.rel = "noopener noreferrer";
+                      document.body.appendChild(link);
+                      link.click();
+                    }} catch (e) {{}}
+
+                    try {{
+                      if (window.top) {{
+                        window.top.location.href = targetHref;
+                        return;
+                      }}
+                    }} catch (e) {{}}
+
+                    window.location.href = targetHref;
+                  }}
 
                   function enterWarehouseSystem(ev) {{
                     if (ev) {{
@@ -456,65 +477,36 @@ if not st.session_state.get("intro_completed", False):
                     hasMovedOn = true;
 
                     if (introFrame) {{
-                      introFrame.classList.add("is-leaving");
+                      introFrame.style.transition = "opacity 0.35s ease-out";
+                      introFrame.style.opacity = "0";
                     }}
 
-                    const targetHref = buildTargetUrl();
-                    setTimeout(() => {{
-                      const link = document.createElement("a");
-                      link.href = targetHref;
-                      link.target = "_top";
-                      link.rel = "noopener noreferrer";
-                      document.body.appendChild(link);
-                      link.click();
-
-                      setTimeout(() => {{
-                        try {{
-                          window.top.location.replace(targetHref);
-                        }} catch (e) {{
-                          window.location.replace(targetHref);
-                        }}
-                      }}, 120);
-                    }}, 450);
-                  }}
-                    if (hasMovedOn) return;
-                    hasMovedOn = true;
-
-                    const targetHref = buildTargetUrl();
-                    const link = document.createElement("a");
-                    link.href = targetHref;
-                    link.target = "_top";
-                    link.rel = "noopener noreferrer";
-                    document.body.appendChild(link);
-                    link.click();
-
-                    setTimeout(() => {{
-                      try {{
-                        window.top.location.replace(targetHref);
-                      }} catch (e) {{
-                        window.location.replace(targetHref);
-                      }}
-                    }}, 150);
+                    setTimeout(redirectToDashboard, 250);
                   }}
 
                   if (skipBtn) {{
                     skipBtn.onclick = enterWarehouseSystem;
-                    skipBtn.addEventListener("click", enterWarehouseSystem);
                   }}
                   if (enterBtn) {{
                     enterBtn.onclick = enterWarehouseSystem;
-                    enterBtn.addEventListener("click", enterWarehouseSystem);
                   }}
 
                   if (introVideo) {{
                     introVideo.loop = false;
-                    introVideo.addEventListener("ended", enterWarehouseSystem, {{ once: true }});
-                    introVideo.addEventListener("error", enterWarehouseSystem, {{ once: true }});
                     introVideo.addEventListener("timeupdate", () => {{
-                      if (!hasMovedOn && introVideo.duration > 0 && introVideo.currentTime >= introVideo.duration - 0.25) {{
+                      if (!introVideo.duration || introVideo.duration <= 0) return;
+                      const remaining = introVideo.duration - introVideo.currentTime;
+                      if (remaining <= 0.55 && !isFading && introFrame) {{
+                        isFading = true;
+                        introFrame.style.transition = "opacity 0.45s ease-out";
+                        introFrame.style.opacity = "0";
+                      }}
+                      if (remaining <= 0.08 && !hasMovedOn) {{
                         enterWarehouseSystem();
                       }}
                     }});
+                    introVideo.addEventListener("ended", enterWarehouseSystem, {{ once: true }});
+                    introVideo.addEventListener("error", enterWarehouseSystem, {{ once: true }});
                     introVideo.play().catch(() => {{}});
                   }}
                 </script>
