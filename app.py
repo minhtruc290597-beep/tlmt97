@@ -438,83 +438,31 @@ if not st.session_state.get("intro_completed", False):
                 </div>
                 <script>
                  const introVideo = document.getElementById("warehouse-intro");
-                  const fadeOverlay = document.getElementById("fade-black-overlay");
                   const skipBtn = document.getElementById("skip-intro");
                   const enterBtn = document.getElementById("enter-intro");
                   let hasMovedOn = false;
-                  let startedFade = false;
-
-                  function triggerFadeOut() {{
-                    if (startedFade) return;
-                    startedFade = true;
-                    if (fadeOverlay) {{
-                      fadeOverlay.style.opacity = "1";
-                    }}
-                  }}
-
-                  function buildTargetUrl() {{
-                    try {{
-                      if (window.top && window.top.location && window.top.location.href) {{
-                        const u = new URL(window.top.location.href);
-                        u.searchParams.set("intro_done", "1");
-                        return u.toString();
-                      }}
-                    }} catch (e) {{}}
-                    const fallback = new URL(window.location.href);
-                    fallback.searchParams.set("intro_done", "1");
-                    return fallback.toString();
-                  }}
 
                   function goToSystemNow() {{
                     if (hasMovedOn) return;
                     hasMovedOn = true;
-                    triggerFadeOut();
-
-                    const targetHref = buildTargetUrl();
-                    try {{
-                      const a = document.createElement("a");
-                      a.href = targetHref;
-                      a.target = "_top";
-                      a.rel = "noopener noreferrer";
-                      document.body.appendChild(a);
-                      a.click();
-                    }} catch (e) {{}}
 
                     try {{
-                      if (window.top) {{
-                        window.top.location.replace(targetHref);
-                        return;
-                      }}
+                      const topUrl = new URL(window.top.location.href);
+                      topUrl.searchParams.set("intro_done", "1");
+                      window.top.location.assign(topUrl.toString());
+                      return;
                     }} catch (e) {{}}
 
-                    window.location.replace(targetHref);
+                    const curUrl = new URL(window.location.href);
+                    curUrl.searchParams.set("intro_done", "1");
+                    window.location.assign(curUrl.toString());
                   }}
 
-                  if (skipBtn) {{
-                    skipBtn.onclick = () => {{
-                      triggerFadeOut();
-                      setTimeout(goToSystemNow, 220);
-                    }};
-                  }}
-                  if (enterBtn) {{
-                    enterBtn.onclick = () => {{
-                      triggerFadeOut();
-                      setTimeout(goToSystemNow, 220);
-                    }};
-                  }}
+                  if (skipBtn) skipBtn.onclick = goToSystemNow;
+                  if (enterBtn) enterBtn.onclick = goToSystemNow;
 
                   if (introVideo) {{
                     introVideo.loop = false;
-                    introVideo.addEventListener("timeupdate", () => {{
-                      if (!introVideo.duration || introVideo.duration <= 0) return;
-                      const remain = introVideo.duration - introVideo.currentTime;
-                      if (remain <= 0.55) {{
-                        triggerFadeOut();
-                      }}
-                      if (remain <= 0.12) {{
-                        goToSystemNow();
-                      }}
-                    }});
                     introVideo.addEventListener("ended", goToSystemNow, {{ once: true }});
                     introVideo.addEventListener("error", goToSystemNow, {{ once: true }});
                     introVideo.play().catch(() => {{}});
