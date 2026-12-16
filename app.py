@@ -656,14 +656,14 @@ elif page == "Lịch xuất xe 2 tấn":
                 st.download_button(
                     "⬇️ Xuất chi tiết điểm và mã vận đơn",
                     excel_download({"Chi_tiet_diem": stop_details}),
-.intro-actions {{
-                    position: absolute;
+                    .intro-actions {{
+                     position: absolute;
                     right: 24px;
                     bottom: 24px;
-                    z-index: 5;
+                     z-index: 5;
                     display: flex;
                     gap: 10px;
-                  }}
+                   }}
                   .intro-actions button {{
                     border: 0;
                     border-radius: 24px;
