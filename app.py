@@ -292,6 +292,30 @@ if not st.session_state.get("intro_completed", False):
     """,
     unsafe_allow_html=True,
 )
+        st.markdown(
+    """
+    <style>
+      header[data-testid="stHeader"], div[data-testid="stToolbar"], div[data-testid="stDecoration"] {
+        display: none !important;
+      }
+      .stApp, .stApp > div, .main, .block-container, div[data-testid="stAppViewBlockContainer"] {
+        padding: 0 !important;
+        margin: 0 !important;
+        max-width: 100% !important;
+      }
+      iframe[title="st.components.v1.html"] {
+        position: fixed !important;
+        inset: 0 !important;
+        width: 100vw !important;
+        height: 100vh !important;
+        max-height: 100vh !important;
+        border: none !important;
+        z-index: 99999 !important;
+      }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
         st.components.v1.html(
             f"""
             <!doctype html>
@@ -304,7 +328,7 @@ if not st.session_state.get("intro_completed", False):
                     margin: 0 !important;
                     padding: 0 !important;
                     width: 100vw;
-                    height: 720vh;
+                    height: 600vh;
                     background: #000 !important;
                     overflow: hidden;
                   }}
