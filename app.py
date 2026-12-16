@@ -270,19 +270,37 @@ if not st.session_state.get("intro_completed", False):
                     background: #000; overflow: hidden;
                   }}
                   .intro-frame {{
-                    width: 100%; height: 100vh; min-height: 320px;
-                    display: flex; align-items: center; justify-content: center;
-                    background: #000; overflow: hidden;
+                    position: relative;
+                    width: 100%;
+                    height: 780px;
+                    min-height: 620px;
+                    background: #000;
+                    overflow: hidden;
+                    isolation: isolate;
+                  }}
+                  #warehouse-intro-bg {{
+                    position: absolute; inset: -3%;
+                    width: 106%; height: 106%;
+                    object-fit: cover;
+                    object-position: center;
+                    filter: blur(28px) brightness(.52);
+                    transform: scale(1.04);
+                    border: 0;
                   }}
                   #warehouse-intro {{
+                    position: absolute; inset: 0;
                     display: block; width: 100%; height: 100%;
                     object-fit: contain; object-position: center center;
-                    background: #000; border: 0;
+                    background: transparent; border: 0;
                   }}
                 </style>
               </head>
               <body>
                 <div class="intro-frame">
+                  <video id="warehouse-intro-bg" autoplay muted loop playsinline
+                         preload="auto" aria-hidden="true">
+                    <source src="{video_url}" type="video/mp4">
+                  </video>
                   <video id="warehouse-intro" autoplay muted playsinline
                          preload="auto" controls="false"
                          disablepictureinpicture
@@ -316,6 +334,8 @@ if not st.session_state.get("intro_completed", False):
                       "<button id='enter-warehouse' style='padding:14px 24px;font-size:16px;cursor:pointer;border:0;border-radius:8px'>Vào hệ thống quản lý kho</button></div>";
                     document.getElementById("enter-warehouse").addEventListener("click", enterWarehouseSystem);
                   }}, {{ once: true }});
+                  const introBackground = document.getElementById("warehouse-intro-bg");
+                  introBackground.play().catch(() => {{}});
                   introVideo.play().catch(() => {{
                     // Tự phát có thể bị trình duyệt hạn chế; video đã được đặt ở chế độ tắt tiếng.
                   }});
