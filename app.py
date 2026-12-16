@@ -438,47 +438,75 @@ if not st.session_state.get("intro_completed", False):
                 </div>
                 <script>
                  const introVideo = document.getElementById("warehouse-intro");
-                  const introFrame = document.querySelector(".intro-frame");
-                  const skipBtn = document.getElementById("skip-intro");
-                  const enterBtn = document.getElementById("enter-intro");
-                  let hasMovedOn = false;
+const skipBtn = document.getElementById("skip-intro");
+const enterBtn = document.getElementById("enter-intro");
+let hasTriggered = false;
 
-                  function clickStreamlitEnterBtn() {{
-                    try {{
-                      const doc = window.parent && window.parent.document ? window.parent.document : document;
-                      const allBtns = Array.from(doc.querySelectorAll("button"));
-                      const target = allBtns.find((b) => (b.innerText || "").includes("Vào hệ thống quản lý kho"));
-                      if (target) {{
-                        target.click();
-                        return true;
-                      }}
-                    }} catch (e) {{}}
-                    return false;
-                  }}
+function buildDoneUrl(rawHref) {
+  if (!rawHref) return null;
+  try {
+    const u = new URL(rawHref);
+    u.searchParams.set("intro_done", "1");
+    return u.toString();
+  } catch (e) {
+    const sep = rawHref.includes("?") ? "&" : "?";
+    return rawHref.includes("intro_done=1")
+      ? rawHref
+      : rawHref + sep + "intro_done=1";
+  }
+}
 
-                  function goToSystemNow() {{
-                    if (hasMovedOn) return;
-                    hasMovedOn = true;
+function autoEnterSystem() {
+  if (hasTriggered) return;
+  hasTriggered = true;
 
-                    if (introFrame) {{
-                      introFrame.style.transition = "opacity 0.2s ease-out";
-                      introFrame.style.opacity = "0";
-                    }}
+  const frames = [window.top, window.parent, window];
+  for (const win of frames) {
+    try {
+      if (!win || !win.location || !win.location.href) continue;
+      const nextHref = buildDoneUrl(win.location.href);
+      if (!nextHref) continue;
 
-                    if (!clickStreamlitEnterBtn()) {{
-                      setTimeout(clickStreamlitEnterBtn, 120);
-                    }}
-                  }}
+      try {
+        win.location.replace(nextHref);
+        return;
+      } catch (e1) {}
 
-                  if (skipBtn) skipBtn.onclick = goToSystemNow;
-                  if (enterBtn) enterBtn.onclick = goToSystemNow;
+      try {
+        win.location.assign(nextHref);
+        return;
+      } catch (e2) {}
 
-                  if (introVideo) {{
-                    introVideo.loop = false;
-                    introVideo.addEventListener("ended", goToSystemNow, {{ once: true }});
-                    introVideo.addEventListener("error", goToSystemNow, {{ once: true }});
-                    introVideo.play().catch(() => {{}});
-                  }}
+      try {
+        win.location.href = nextHref;
+        return;
+      } catch (e3) {}
+    } catch (e) {}
+  }
+
+  try {
+    const fallbackHref = buildDoneUrl(document.referrer || window.location.href);
+    if (fallbackHref) {
+      const a = document.createElement("a");
+      a.href = fallbackHref;
+      a.target = "_top";
+      a.rel = "noopener noreferrer";
+      document.body.appendChild(a);
+      a.click();
+    }
+  } catch (e) {}
+}
+
+if (skipBtn) skipBtn.addEventListener("click", autoEnterSystem);
+if (enterBtn) enterBtn.addEventListener("click", autoEnterSystem);
+
+if (introVideo) {
+  introVideo.loop = false;
+  introVideo.muted = true;
+  introVideo.addEventListener("ended", autoEnterSystem, { once: true });
+  introVideo.addEventListener("error", autoEnterSystem, { once: true });
+  introVideo.play().catch(() => {});
+}
                 </script>
               </body>
             </html>
