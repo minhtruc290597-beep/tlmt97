@@ -356,21 +356,26 @@ if not st.session_state.get("intro_completed", False):
                   }}
                   #warehouse-intro-bg {{
                     position: fixed;
-                    inset: 0;
+                    top: 0;
+                    left: 0;
                     width: 100vw;
                     height: 100vh;
                     object-fit: cover;
-                    transform: scale(1.15);
-                    filter: blur(26px) brightness(0.55);
+                    transform: scale(1.2);
+                    transform-origin: center center;
+                    filter: blur(28px) brightness(0.55);
                     pointer-events: none;
                     z-index: 1;
                   }}
                   #warehouse-intro {{
-                    position: relative;
+                    position: fixed;
+                    top: 50%;
+                    left: 50%;
                     width: auto;
-                    max-width: 100%;
-                    height: 100%;
-                    margin: 0 auto;
+                    max-width: 100vw;
+                    height: 100vh;
+                    max-height: 100vh;
+                    transform: translate(calc(-50% + 24px), -50%);
                     object-fit: contain;
                     object-position: center center;
                     background: transparent;
