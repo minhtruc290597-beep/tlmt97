@@ -368,7 +368,8 @@ if not st.session_state.get("intro_completed", False):
             """,
             height=900,
             scrolling=False,
-        )    else:
+        )
+    else:
         st.warning("Không tìm thấy video giới thiệu. Bạn vẫn có thể vào hệ thống quản lý kho.")
         if st.button("Vào hệ thống quản lý kho", type="primary", use_container_width=True):
             st.session_state["intro_completed"] = True
