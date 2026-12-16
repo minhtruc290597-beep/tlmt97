@@ -343,39 +343,39 @@ if not st.session_state.get("intro_completed", False):
                   }}
                   .intro-frame {{
                     position: fixed;
-                    top: 0;
-                    left: 0;
-                    right: 0;
-                    bottom: 0;
-                    margin: 0;
-                    padding: 0;
+                    inset: 0;
                     width: 100vw;
                     height: 100vh;
-                    background: #000;
+                    margin: 0;
+                    padding: 0;
+                    background: #090314;
                     overflow: hidden;
                     display: flex;
                     align-items: center;
                     justify-content: center;
                   }}
-               #warehouse-intro {{
-                 position: relative;
-                 max-width: 100%;
-                 max-height: 100%;
-                 width: 100%;
-                 height: 100%;
-                 object-fit: contain;
-                 object-position: center;
-                 background: transparent;
-                 border: 0;
-                 z-index: 2;
-               }}
-                  .intro-actions {{
+                  #warehouse-intro-bg {{
                     position: fixed;
-                    right: 28px;
-                    bottom: 28px;
-                    z-index: 20;
-                    display: flex;
-                    gap: 12px;
+                    inset: 0;
+                    width: 100vw;
+                    height: 100vh;
+                    object-fit: cover;
+                    transform: scale(1.12);
+                    filter: blur(26px) brightness(0.55);
+                    pointer-events: none;
+                    z-index: 1;
+                  }}
+                  #warehouse-intro {{
+                    position: relative;
+                    max-width: 100%;
+                    max-height: 100%;
+                    width: 100%;
+                    height: 100%;
+                    object-fit: contain;
+                    object-position: center;
+                    background: transparent;
+                    border: 0;
+                    z-index: 2;
                   }}
                   .intro-actions button {{
                     border: 1px solid rgba(255,255,255,0.25);
@@ -395,6 +395,9 @@ if not st.session_state.get("intro_completed", False):
               </head>
               <body>
                 <div class="intro-frame">
+                 <video id="warehouse-intro-bg" autoplay muted loop playsinline preload="auto" aria-hidden="true">
+                    <source src="{video_url}" type="video/mp4">
+                  </video>
                   <video id="warehouse-intro" autoplay muted playsinline preload="auto"
                          disablepictureinpicture controlslist="nodownload noplaybackrate noremoteplayback">
                     <source src="{video_url}" type="video/mp4">
