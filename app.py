@@ -1036,8 +1036,25 @@ elif page == "Nhân viên & ca làm":
             shift_id = st.selectbox("Chọn lịch cần cập nhật chấm công", day_shifts["id"].tolist(), key="attendance_shift")
             selected = day_shifts[day_shifts["id"] == shift_id].iloc[0]
             a, b = st.columns(2)
-            checkin = a.time_input("Giờ vào thực tế", value=time.fromisoformat(selected["check_in"]) if selected["check_in"] else time(8, 0))
-            checkout = b.time_input("Giờ ra thực tế", value=time.fromisoformat(selected["check_out"]) if selected["check_out"] else time(17, 0))
+
+            def safe_attendance_time(value, default_time):
+                if value is None or pd.isna(value) or str(value).strip() in ("", "None", "nan", "NaT"):
+                    return default_time
+                try:
+                    return time.fromisoformat(str(value).strip())
+                except (ValueError, TypeError):
+                    return default_time
+
+            checkin = a.time_input(
+                "Giờ vào thực tế",
+                value=safe_attendance_time(selected["check_in"], time(8, 0)),
+                key=f"attendance_checkin_{shift_id}",
+            )
+            checkout = b.time_input(
+                "Giờ ra thực tế",
+                value=safe_attendance_time(selected["check_out"], time(17, 0)),
+                key=f"attendance_checkout_{shift_id}",
+            )
             if st.button("Lưu chấm công"):
                 execute("UPDATE shifts SET check_in=?, check_out=?, status=? WHERE id=?",
                         (checkin.strftime("%H:%M"), checkout.strftime("%H:%M"), "Đã chấm công", int(shift_id)))
