@@ -108,6 +108,15 @@ def init_db():
             )
         """)
 
+        # Bổ sung số kiện và khối lượng riêng cho từng điểm lấy hàng.
+        stop_columns = {
+            row["name"] for row in conn.execute("PRAGMA table_info(trip_stops)").fetchall()
+        }
+        if "packages" not in stop_columns:
+            conn.execute("ALTER TABLE trip_stops ADD COLUMN packages REAL DEFAULT 0")
+        if "weight" not in stop_columns:
+            conn.execute("ALTER TABLE trip_stops ADD COLUMN weight REAL DEFAULT 0")
+
         # Chuyển các giao dịch đã lưu theo quy tắc Sheet2 để tránh cộng tồn sai
         # khi người dùng đã nhập dữ liệu bằng phiên bản phân loại cũ.
         existing_txns = conn.execute(
@@ -720,8 +729,23 @@ elif page == "Lịch xuất xe 2 tấn":
                 stop_type = s1.selectbox("Loại điểm", ["Lấy hàng", "Giao hàng"], key=f"trip_stop_type_{stop_no}")
                 stop_location = s2.text_input("Địa chỉ / tên điểm", key=f"trip_stop_location_{stop_no}")
                 waybills = st.text_area("Mã vận đơn tại điểm này", height=68, key=f"trip_stop_waybills_{stop_no}", placeholder="VD: ZTO123456\nZTO123457")
+                stop_packages = 0
+                stop_weight = 0.0
+                if stop_type == "Lấy hàng":
+                    pcol, wcol = st.columns(2)
+                    stop_packages = pcol.number_input(
+                        "Số kiện lấy tại điểm này", min_value=0, step=1,
+                        key=f"trip_stop_packages_{stop_no}",
+                    )
+                    stop_weight = wcol.number_input(
+                        "Khối lượng lấy tại điểm này (kg)", min_value=0.0, step=1.0,
+                        key=f"trip_stop_weight_{stop_no}",
+                    )
                 stop_note = st.text_input("Ghi chú điểm", key=f"trip_stop_note_{stop_no}")
-                stop_rows.append((stop_no + 1, stop_type, stop_location.strip(), waybills.strip(), stop_note.strip()))
+                stop_rows.append((
+                    stop_no + 1, stop_type, stop_location.strip(), waybills.strip(),
+                    stop_note.strip(), int(stop_packages), float(stop_weight)
+                ))
             submitted = st.form_submit_button("Lưu lịch xe", type="primary", use_container_width=True)
             if submitted:
                 missing_locations = [str(i) for i, row in enumerate(stop_rows, start=1) if not row[2]]
@@ -740,10 +764,12 @@ elif page == "Lịch xuất xe 2 tấn":
                              int(packages), float(weight), coordinator, note))
                         trip_id = cursor.lastrowid
                         conn.executemany("""INSERT INTO trip_stops
-                            (trip_id, sequence_no, stop_type, location, waybill_codes, note)
-                            VALUES (?, ?, ?, ?, ?, ?)""",
-                            [(trip_id, seq, kind, location, codes, stop_note)
-                             for seq, kind, location, codes, stop_note in stop_rows])
+                            (trip_id, sequence_no, stop_type, location, waybill_codes, note, packages, weight)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                            [
+                                (trip_id, seq, kind, location, codes, stop_note, stop_packages, stop_weight)
+                                for seq, kind, location, codes, stop_note, stop_packages, stop_weight in stop_rows
+                            ])
                         conn.commit()
                     st.success(f"Đã lưu chuyến xe và {len(stop_rows)} điểm lấy/giao hàng.")
                     st.rerun()
@@ -764,7 +790,9 @@ elif page == "Lịch xuất xe 2 tấn":
                     f"""SELECT ts.trip_id AS 'Mã chuyến', t.trip_date AS 'Ngày xe',
                                t.vehicle_plate AS 'Biển số', ts.sequence_no AS 'Thứ tự điểm',
                                ts.stop_type AS 'Loại điểm', ts.location AS 'Địa điểm',
-                               ts.waybill_codes AS 'Mã vận đơn', ts.note AS 'Ghi chú'
+                               ts.waybill_codes AS 'Mã vận đơn',
+                                ts.packages AS 'Số kiện lấy', ts.weight AS 'Khối lượng lấy (kg)',
+                                ts.note AS 'Ghi chú'
                         FROM trip_stops ts JOIN trips t ON t.id=ts.trip_id
                         WHERE ts.trip_id IN ({placeholders})
                         ORDER BY ts.trip_id, ts.sequence_no""",
@@ -897,6 +925,8 @@ elif page == "Lịch xuất xe 2 tấn":
                     old_location = str(old_stop["location"]) if old_stop is not None else ""
                     old_codes = str(old_stop["waybill_codes"] or "") if old_stop is not None else ""
                     old_stop_note = str(old_stop["note"] or "") if old_stop is not None else ""
+                    old_stop_packages = int(old_stop["packages"] or 0) if old_stop is not None else 0
+                    old_stop_weight = float(old_stop["weight"] or 0) if old_stop is not None else 0.0
                     st.markdown(f"**Điểm {stop_no + 1}**")
                     es1, es2 = st.columns([1, 2])
                     edit_kind = es1.selectbox(
@@ -916,6 +946,20 @@ elif page == "Lịch xuất xe 2 tấn":
                         height=68,
                         key=f"edit_stop_codes_{selected_trip}_{stop_no}",
                     )
+                    edit_packages = 0
+                    edit_weight = 0.0
+                    if edit_kind == "Lấy hàng":
+                        epcol, ewcol = st.columns(2)
+                        edit_packages = epcol.number_input(
+                            "Số kiện lấy tại điểm này", min_value=0, step=1,
+                            value=old_stop_packages,
+                            key=f"edit_stop_packages_{selected_trip}_{stop_no}",
+                        )
+                        edit_weight = ewcol.number_input(
+                            "Khối lượng lấy tại điểm này (kg)", min_value=0.0, step=1.0,
+                            value=old_stop_weight,
+                            key=f"edit_stop_weight_{selected_trip}_{stop_no}",
+                        )
                     edit_stop_note = st.text_input(
                         "Ghi chú điểm",
                         value=old_stop_note,
@@ -923,7 +967,8 @@ elif page == "Lịch xuất xe 2 tấn":
                     )
                     edited_stop_rows.append((
                         stop_no + 1, edit_kind, edit_location.strip(),
-                        edit_codes.strip(), edit_stop_note.strip()
+                        edit_codes.strip(), edit_stop_note.strip(),
+                        int(edit_packages), float(edit_weight)
                     ))
                 save_edit = st.form_submit_button(
                     "💾 Lưu chỉnh sửa lịch xe",
@@ -962,11 +1007,11 @@ elif page == "Lịch xuất xe 2 tấn":
                             )
                             conn.execute("DELETE FROM trip_stops WHERE trip_id=?", (int(selected_trip),))
                             conn.executemany("""INSERT INTO trip_stops
-                                (trip_id, sequence_no, stop_type, location, waybill_codes, note)
-                                VALUES (?, ?, ?, ?, ?, ?)""",
+                                (trip_id, sequence_no, stop_type, location, waybill_codes, note, packages, weight)
+                                VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
                                 [
-                                    (int(selected_trip), seq, kind, location, codes, stop_note)
-                                    for seq, kind, location, codes, stop_note in edited_stop_rows
+                                    (int(selected_trip), seq, kind, location, codes, stop_note, stop_packages, stop_weight)
+                                    for seq, kind, location, codes, stop_note, stop_packages, stop_weight in edited_stop_rows
                                 ],
                             )
                             conn.commit()
