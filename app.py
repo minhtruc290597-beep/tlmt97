@@ -1010,8 +1010,8 @@ elif page == "Lịch xuất xe 2 tấn":
                                 (trip_id, sequence_no, stop_type, location, waybill_codes, note, packages, weight)
                                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
                                 [
-                                    (int(selected_trip), seq, kind, location, codes, stop_note, stop_packages, stop_weight)
-                                    for seq, kind, location, codes, stop_note, stop_packages, stop_weight in edited_stop_rows
+                                    (int(selected_trip), seq, kind, location, codes, stop_note, packages, weight)
+                                    for seq, kind, location, codes, stop_note, packages, weight in edited_stop_rows
                                 ],
                             )
                             conn.commit()
