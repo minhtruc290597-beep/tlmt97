@@ -130,11 +130,15 @@ class DBConnection:
         return self
 
     def __exit__(self, exc_type, exc, tb):
-        if exc_type is None:
-            self.connection.commit()
-        else:
-            self.connection.rollback()
-        self.connection.close()
+        try:
+            if exc_type is None:
+                self.connection.commit()
+                if self.total_changes > 0:
+                    _read_table_cached.clear()
+            else:
+                self.connection.rollback()
+        finally:
+            self.connection.close()
 
 
 def db():
@@ -194,10 +198,26 @@ def init_db():
             conn.execute(statement)
 
 
-def read_table(query, params=()):
+def _freeze_params(params):
+    """Chuẩn hóa tham số để cache được cả tuple, list và dict."""
+    if isinstance(params, dict):
+        return ("__dict__", tuple(sorted(params.items())))
+    return ("__tuple__", tuple(params or ()))
+
+
+@st.cache_data(ttl=10, max_entries=128, show_spinner=False)
+def _read_table_cached(query, frozen_params):
+    if frozen_params[0] == "__dict__":
+        params = dict(frozen_params[1])
+    else:
+        params = frozen_params[1]
     bound_query, bound_params = _bind_sql(query, params)
     with get_engine().connect() as connection:
         return pd.read_sql_query(sql_text(bound_query), connection, params=bound_params)
+
+
+def read_table(query, params=()):
+    return _read_table_cached(query, _freeze_params(params))
 
 
 def execute(query, params=()):
@@ -549,10 +569,17 @@ if (introVideo) {{
         st.rerun()
     st.stop()
 
+@st.cache_resource
+def ensure_db_initialized():
+    """Khởi tạo bảng và chỉ mục một lần cho mỗi tiến trình Streamlit."""
+    init_db()
+    return True
+
+
 # Chỉ khởi tạo/kết nối cơ sở dữ liệu sau khi người dùng vào hệ thống.
 # Nhờ vậy video giới thiệu vẫn hiển thị ngay cả khi PostgreSQL chưa kết nối được.
 try:
-    init_db()
+    ensure_db_initialized()
 except Exception as exc:
     st.error(
         "Không thể kết nối Supabase hoặc khởi tạo bảng dữ liệu."
@@ -599,15 +626,14 @@ with st.sidebar:
     st.divider()
     st.caption("Hệ thống quản lý vận hành kho")
 
-trips = read_table("SELECT * FROM trips ORDER BY trip_date DESC, departure_time")
-staff = read_table("SELECT * FROM staff WHERE active=1 ORDER BY full_name")
-shifts = read_table("""
-    SELECT s.*, p.full_name, p.role
-    FROM shifts s JOIN staff p ON p.id=s.staff_id
-    ORDER BY s.work_date DESC, s.start_time
-""")
-
 if page == "Tổng quan":
+    trips = read_table("SELECT * FROM trips ORDER BY trip_date DESC, departure_time")
+    staff = read_table("SELECT * FROM staff WHERE active=1 ORDER BY full_name")
+    shifts = read_table("""
+        SELECT s.*, p.full_name, p.role
+        FROM shifts s JOIN staff p ON p.id=s.staff_id
+        ORDER BY s.work_date DESC, s.start_time
+    """)
     st.subheader("Tổng quan vận hành")
     today = date.today().isoformat()
     today_trips = trips[trips["trip_date"] == today] if not trips.empty else trips
@@ -813,6 +839,8 @@ elif page == "Nhập – xuất kho":
         )
 
 elif page == "Lịch xuất xe 2 tấn":
+    # Chỉ tải danh sách nhân viên khi mở phân hệ lịch xe.
+    staff = read_table("SELECT * FROM staff WHERE active=1 ORDER BY full_name")
     st.subheader("Lịch điều phối xe 2 tấn")
     with st.expander("➕ Tạo lịch xuất xe", expanded=True):
         stop_count = st.number_input("Số điểm lấy/giao hàng của chuyến này", min_value=1, max_value=20, value=2, step=1, key="trip_stop_count")
