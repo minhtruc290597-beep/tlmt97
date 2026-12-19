@@ -511,6 +511,8 @@ if not st.session_state.get("intro_completed", False):
                 </div>
                 <script>
 const introVideo = document.getElementById("warehouse-intro");
+const introBgVideo = document.getElementById("warehouse-intro-bg");
+const introFrame = document.querySelector(".intro-frame");
 const skipBtn = document.getElementById("skip-intro");
 const enterBtn = document.getElementById("enter-intro");
 let hasMoved = false;
@@ -538,9 +540,21 @@ function finishIntro() {{
   if (hasMoved) return;
   hasMoved = true;
 
+  // Dừng cả video chính lẫn video nền, đồng thời ẩn khung giới thiệu
+  // để trình duyệt không giữ lại khung hình cuối trong lúc Streamlit chuyển trang.
+  try {{ if (introVideo) {{ introVideo.pause(); introVideo.currentTime = introVideo.duration || introVideo.currentTime; introVideo.style.visibility = "hidden"; }} }} catch (e) {{}}
+  try {{ if (introBgVideo) {{ introBgVideo.pause(); introBgVideo.style.visibility = "hidden"; }} }} catch (e) {{}}
+  if (introFrame) {{
+    introFrame.style.transition = "none";
+    introFrame.style.opacity = "0";
+    introFrame.style.visibility = "hidden";
+    introFrame.style.pointerEvents = "none";
+  }}
+
   if (!triggerStreamlitBtn()) {{
-    setTimeout(triggerStreamlitBtn, 200);
-    setTimeout(triggerStreamlitBtn, 600);
+    setTimeout(triggerStreamlitBtn, 150);
+    setTimeout(triggerStreamlitBtn, 500);
+    setTimeout(triggerStreamlitBtn, 1000);
   }}
 }}
 
