@@ -555,11 +555,20 @@ try:
     init_db()
 except Exception as exc:
     st.error(
-        "Không thể kết nối Supabase hoặc khởi tạo bảng dữ liệu. "
-        "Hãy kiểm tra SUPABASE_DB_URL trong Streamlit → Settings → Secrets, "
-        "đồng thời kiểm tra host/port/mật khẩu của Session Pooler."
+        "Không thể kết nối Supabase hoặc khởi tạo bảng dữ liệu."
     )
-    st.caption(f"Loại lỗi: {type(exc).__name__}")
+    st.error(f"Loại lỗi: {type(exc).__name__}")
+    error_detail = str(exc)
+
+    # Che mật khẩu nếu lỗi có chứa connection string
+    error_detail = re.sub(
+        r"(postgres(?:ql)?://[^:]+:)[^@]+@",
+        r"\1***@",
+        error_detail,
+        flags=re.IGNORECASE
+    )
+
+    st.code(error_detail)
     st.stop()
 
 st.markdown(
