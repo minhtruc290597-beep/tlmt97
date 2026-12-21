@@ -246,8 +246,9 @@ def find_col(df, candidates):
 
 
 def warehouse_reports(df, warehouse):
-    # Quy tắc chuẩn theo Sheet2:
-    # Bốc hàng bưu cục = Xuất kho; Dỡ hàng tuyến chính = Nhập kho.
+    # Quy tắc Sheet2:
+    # Bốc hàng bưu cục / Bốc hàng tuyến chính = Xuất kho.
+    # Dỡ hàng tuyến chính / Dỡ hàng bưu cục = Nhập kho.
     scan_col = find_col(df, ["Tên bưu cục", "Ten buu cuc", "网点名称"])
     operation_col = find_col(df, ["Loại bốc dỡ", "Loai boc do", "装卸类型"])
     if not scan_col or not operation_col:
@@ -258,11 +259,18 @@ def warehouse_reports(df, warehouse):
     ].copy()
     operation = scan_at_warehouse[operation_col].astype(str).str.strip().str.casefold()
 
-    outbound = scan_at_warehouse[operation.isin(["bốc hàng bưu cục", "装车网点"])].copy()
-    inbound = scan_at_warehouse[operation.isin(["dỡ hàng tuyến chính", "卸车干线"])].copy()
-    unknown = scan_at_warehouse[~operation.isin([
-        "bốc hàng bưu cục", "装车网点", "dỡ hàng tuyến chính", "卸车干线"
-    ])]
+    outbound_types = [
+        "bốc hàng bưu cục", "bốc hàng tuyến chính",
+        "装车网点", "装车干线",
+    ]
+    inbound_types = [
+        "dỡ hàng tuyến chính", "dỡ hàng bưu cục",
+        "卸车干线", "卸车网点",
+    ]
+    outbound = scan_at_warehouse[operation.isin(outbound_types)].copy()
+    inbound = scan_at_warehouse[operation.isin(inbound_types)].copy()
+    known_types = outbound_types + inbound_types
+    unknown = scan_at_warehouse[~operation.isin(known_types)]
     if not unknown.empty:
         values = sorted(unknown[operation_col].dropna().astype(str).unique().tolist())
         return None, None, "Có giá trị 'Loại bốc dỡ' chưa được quy định trong Sheet2: " + ", ".join(values)
