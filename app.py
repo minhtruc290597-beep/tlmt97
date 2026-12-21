@@ -659,7 +659,19 @@ st.markdown(
           radial-gradient(circle at 88% 4%, rgba(59,130,246,.10), transparent 26rem),
           linear-gradient(180deg,#f4f7fd 0%,#f8faff 54%,#f1f5fb 100%);
       }
-      .block-container { max-width: 1600px; padding-top: 1.35rem; padding-bottom: 3rem; }
+      /* Chừa khoảng trống cho thanh công cụ Streamlit phía trên, tránh che/cắt hàng tiêu đề */
+      header[data-testid="stHeader"] {
+        height: 3.5rem !important;
+        background: rgba(244,247,253,.96) !important;
+      }
+      [data-testid="stAppViewContainer"] section.main {
+        scroll-padding-top: 4.5rem;
+      }
+      .block-container {
+        max-width: 1600px;
+        padding-top: 4.5rem !important;
+        padding-bottom: 3rem;
+      }
       h1 { color:#12213d; letter-spacing:-.035em; font-weight:850; }
       [data-testid="stHeadingContainer"] { margin-top:1.0rem; margin-bottom:.65rem; }
       [data-testid="stHeadingContainer"] h1,
