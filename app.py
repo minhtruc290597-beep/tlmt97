@@ -801,28 +801,53 @@ elif page == "Tổng quan":
         ORDER BY s.work_date DESC, s.start_time
     """)
     st.subheader("Tổng quan vận hành")
-    today = date.today().isoformat()
-    today_trips = trips[trips["trip_date"] == today] if not trips.empty else trips
+    overview_period = st.date_input(
+        "Chọn ngày hoặc khoảng thời gian xem tổng quan",
+        value=(date.today().replace(day=1), date.today()),
+        key="overview_period",
+    )
+    if isinstance(overview_period, (tuple, list)):
+        overview_from = overview_period[0]
+        overview_to = overview_period[-1]
+    else:
+        overview_from = overview_to = overview_period
+    if overview_from > overview_to:
+        st.error("Ngày bắt đầu không được lớn hơn ngày kết thúc.")
+        period_trips = trips.iloc[0:0].copy()
+        period_shifts = shifts.iloc[0:0].copy()
+    else:
+        overview_start = overview_from.isoformat()
+        overview_end = overview_to.isoformat()
+        period_trips = trips[
+            (trips["trip_date"] >= overview_start) & (trips["trip_date"] <= overview_end)
+        ].copy() if not trips.empty else trips
+        period_shifts = shifts[
+            (shifts["work_date"] >= overview_start) & (shifts["work_date"] <= overview_end)
+        ].copy() if not shifts.empty else shifts
+    overview_label = (
+        overview_from.strftime("%d/%m/%Y")
+        if overview_from == overview_to
+        else f"{overview_from.strftime('%d/%m/%Y')} – {overview_to.strftime('%d/%m/%Y')}"
+    )
     c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Chuyến xe hôm nay", len(today_trips))
-    c2.metric("Đã hoàn thành", int((today_trips["status"] == "Đã hoàn thành").sum()) if not today_trips.empty else 0)
+    c1.metric("Chuyến xe trong kỳ", len(period_trips))
+    c2.metric("Đã hoàn thành", int((period_trips["status"] == "Đã hoàn thành").sum()) if not period_trips.empty else 0)
     c3.metric("Nhân sự đang quản lý", len(staff))
-    c4.metric("Lịch làm việc hôm nay", int((shifts["work_date"] == today).sum()) if not shifts.empty else 0)
+    c4.metric("Lịch làm việc trong kỳ", len(period_shifts))
 
     left, right = st.columns(2)
     with left:
-        st.markdown("#### Lịch xe 2 tấn hôm nay")
-        if today_trips.empty:
-            st.info("Chưa có lịch xuất xe hôm nay.")
+        st.markdown(f"#### Lịch xe 2 tấn ({overview_label})")
+        if period_trips.empty:
+            st.info("Không có lịch xuất xe trong thời gian đã chọn.")
         else:
-            st.dataframe(today_trips[["departure_time", "vehicle_plate", "driver_name", "route", "cargo_packages", "status"]], use_container_width=True, hide_index=True)
+            st.dataframe(period_trips[["trip_date", "departure_time", "vehicle_plate", "driver_name", "route", "cargo_packages", "status"]], use_container_width=True, hide_index=True)
     with right:
-        st.markdown("#### Nhân sự làm việc hôm nay")
-        today_shifts = shifts[shifts["work_date"] == today] if not shifts.empty else shifts
-        if today_shifts.empty:
-            st.info("Chưa có lịch phân ca hôm nay.")
+        st.markdown(f"#### Nhân sự làm việc ({overview_label})")
+        if period_shifts.empty:
+            st.info("Không có lịch phân ca trong thời gian đã chọn.")
         else:
-            st.dataframe(today_shifts[["full_name", "role", "shift_name", "start_time", "end_time", "status"]], use_container_width=True, hide_index=True)
+            st.dataframe(period_shifts[["work_date", "full_name", "role", "shift_name", "start_time", "end_time", "status"]], use_container_width=True, hide_index=True)
 
     st.markdown("#### Sản lượng xe theo trạng thái")
     if not trips.empty:
@@ -1439,9 +1464,25 @@ elif page == "Nhân viên & ca làm":
                            ORDER BY s.work_date DESC, s.start_time""")
     st.markdown("#### Lịch làm việc và chấm công")
     if not shifts.empty:
-        filter_date = st.date_input("Ngày xem lịch", value=date.today(), key="shift_filter")
-        day_shifts = shifts[shifts["work_date"] == filter_date.isoformat()]
-        st.dataframe(day_shifts[["id", "full_name", "role", "shift_name", "start_time", "end_time", "check_in", "check_out", "status"]],
+        shift_period = st.date_input(
+            "Chọn ngày hoặc khoảng thời gian xem lịch",
+            value=(date.today(), date.today()),
+            key="shift_filter",
+        )
+        if isinstance(shift_period, (tuple, list)):
+            shift_from = shift_period[0]
+            shift_to = shift_period[-1]
+        else:
+            shift_from = shift_to = shift_period
+        if shift_from > shift_to:
+            st.error("Ngày bắt đầu không được lớn hơn ngày kết thúc.")
+            day_shifts = shifts.iloc[0:0].copy()
+        else:
+            day_shifts = shifts[
+                (shifts["work_date"] >= shift_from.isoformat())
+                & (shifts["work_date"] <= shift_to.isoformat())
+            ].copy()
+        st.dataframe(day_shifts[["id", "work_date", "full_name", "role", "shift_name", "start_time", "end_time", "check_in", "check_out", "status"]],
                      use_container_width=True, hide_index=True)
         if not day_shifts.empty:
             shift_id = st.selectbox("Chọn lịch cần cập nhật chấm công", day_shifts["id"].tolist(), key="attendance_shift")
