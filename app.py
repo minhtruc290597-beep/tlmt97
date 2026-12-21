@@ -661,7 +661,62 @@ st.markdown(
       }
       .block-container { max-width: 1600px; padding-top: 1.35rem; padding-bottom: 3rem; }
       h1 { color:#12213d; letter-spacing:-.035em; font-weight:850; }
-      h2,h3,h4 { color:#172b4d; letter-spacing:-.02em; }
+      /* Tiêu đề phân khu được làm nổi bật đồng bộ trên tất cả các trang */
+      [data-testid="stHeadingContainer"] { margin-top:1.05rem; margin-bottom:.65rem; }
+      [data-testid="stHeadingContainer"] h1,
+      [data-testid="stHeadingContainer"] h2,
+      [data-testid="stHeadingContainer"] h3,
+      [data-testid="stMarkdownContainer"] h1,
+      [data-testid="stMarkdownContainer"] h2,
+      [data-testid="stMarkdownContainer"] h3,
+      [data-testid="stMarkdownContainer"] h4 {
+        color:#142b4d !important;
+        letter-spacing:-.018em;
+        font-weight:800 !important;
+        line-height:1.3;
+      }
+      [data-testid="stHeadingContainer"] h2,
+      [data-testid="stMarkdownContainer"] h2 {
+        padding:11px 15px;
+        margin:12px 0 14px;
+        border-left:5px solid #2563eb;
+        border-radius:0 12px 12px 0;
+        background:linear-gradient(90deg,#e8f1ff 0%,rgba(239,246,255,.68) 72%,rgba(255,255,255,0) 100%);
+        box-shadow:inset 0 -1px 0 rgba(37,99,235,.10);
+        font-size:1.28rem;
+      }
+      [data-testid="stHeadingContainer"] h3,
+      [data-testid="stMarkdownContainer"] h3 {
+        padding:8px 12px;
+        margin:10px 0 12px;
+        border-left:4px solid #60a5fa;
+        border-radius:0 10px 10px 0;
+        background:linear-gradient(90deg,#f0f6ff 0%,rgba(248,251,255,.65) 78%,transparent 100%);
+        font-size:1.12rem;
+      }
+      [data-testid="stMarkdownContainer"] h4 {
+        display:block;
+        padding:6px 0 7px;
+        margin:9px 0 10px;
+        border-bottom:1px solid #dbe7f7;
+        color:#1e40af !important;
+        font-size:1rem;
+      }
+      [data-testid="stMarkdownContainer"] strong,
+      [data-testid="stMarkdownContainer"] b { color:#172b4d; font-weight:800; }
+      [data-testid="stWidgetLabel"] p,
+      [data-testid="stWidgetLabel"] label,
+      [data-testid="stRadio"] label,
+      [data-testid="stCheckbox"] label {
+        color:#263b59;
+        font-weight:650;
+      }
+      [data-testid="stDataFrame"] thead th,
+      [data-testid="stTable"] thead th {
+        font-weight:800 !important;
+        color:#183b70 !important;
+        background:#edf4ff !important;
+      }
       [data-testid="stCaptionContainer"] { color:#64748b; }
       section[data-testid="stSidebar"] {
         background: linear-gradient(180deg,#101a2d 0%,#142746 58%,#10203a 100%);
