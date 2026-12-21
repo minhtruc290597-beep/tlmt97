@@ -1116,45 +1116,43 @@ elif page == "Thống kê xe & tài xế":
             )
 
 elif page == "Tổng quan":
+    # Compact dashboard: use only saved trip and active-staff data.
     trips = read_table("SELECT * FROM trips ORDER BY trip_date DESC, departure_time")
     staff = read_table("SELECT * FROM staff WHERE active=1 ORDER BY full_name")
-    shifts = read_table("""
-        SELECT s.*, p.full_name, p.role
-        FROM shifts s JOIN staff p ON p.id=s.staff_id
-        ORDER BY s.work_date DESC, s.start_time
-    """)
 
-    # Header and live figures are derived only from saved application data.
-    top_left, top_mid, top_right = st.columns([2.2, 1.2, 1])
-    with top_left:
-        st.markdown(
-            '<div style="display:flex;align-items:center;gap:13px;padding:2px 0 12px">'
-            '<div style="font-size:42px">🏢</div><div>'
-            '<div style="font-size:27px;font-weight:900;color:#102a55;letter-spacing:-.04em">TLMT97</div>'
-            '<div style="font-size:13px;color:#64748b;font-weight:600">Ứng dụng Quản Lý & Phân Tích Dữ Liệu Kho</div>'
-            '</div></div>',
-            unsafe_allow_html=True,
-        )
-    with top_mid:
-        st.markdown(
-            f'<div style="margin-top:8px;padding:10px 14px;border:1px solid #e3ebf8;'
-            f'background:#fff;border-radius:15px;text-align:center;color:#173b70;font-weight:750">'
-            f'🗓️ {date.today().strftime("%d/%m/%Y")}</div>',
-            unsafe_allow_html=True,
-        )
-    with top_right:
-        st.markdown(
-            '<div style="margin-top:8px;padding:10px 14px;border:1px solid #e3ebf8;'
-            'background:#fff;border-radius:15px;text-align:center;color:#2563eb;font-weight:800">'
-            '🚚 TRUNG TÂM KHO</div>',
-            unsafe_allow_html=True,
-        )
-
-    overview_period = st.date_input(
-        "Khoảng thời gian thống kê",
-        value=(date.today().replace(day=1), date.today()),
-        key="overview_period",
+    st.markdown(
+        """
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;
+        flex-wrap:wrap;margin:0 0 12px;padding:4px 0 12px;border-bottom:1px solid #dce7f5">
+          <div style="display:flex;align-items:center;gap:12px">
+            <div style="width:42px;height:42px;border-radius:13px;background:#e5f0ff;
+            display:flex;align-items:center;justify-content:center;font-size:24px">🏢</div>
+            <div>
+              <div style="font-size:23px;font-weight:900;color:#102b55;line-height:1.2">TLMT97 · Tổng quan</div>
+              <div style="font-size:12px;color:#71829b;margin-top:3px">Trung tâm điều hành kho & vận tải</div>
+            </div>
+          </div>
+          <div style="font-size:12px;font-weight:750;color:#28538e;background:#edf4ff;
+          border:1px solid #d8e7fb;border-radius:20px;padding:8px 13px">📅 BẢNG ĐIỀU HÀNH</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
     )
+
+    filter_col, hint_col = st.columns([1.25, 2.75], gap="small")
+    with filter_col:
+        overview_period = st.date_input(
+            "Thời gian thống kê",
+            value=(date.today().replace(day=1), date.today()),
+            key="overview_period",
+        )
+    with hint_col:
+        st.markdown(
+            '<div style="margin-top:27px;color:#71829b;font-size:12px">'
+            'Chọn khoảng thời gian để cập nhật các chỉ số vận hành bên dưới.</div>',
+            unsafe_allow_html=True,
+        )
+
     if isinstance(overview_period, (tuple, list)):
         overview_from = overview_period[0]
         overview_to = overview_period[-1]
@@ -1164,16 +1162,12 @@ elif page == "Tổng quan":
     if overview_from > overview_to:
         st.error("Ngày bắt đầu không được lớn hơn ngày kết thúc.")
         period_trips = trips.iloc[0:0].copy()
-        period_shifts = shifts.iloc[0:0].copy()
     else:
         overview_start = overview_from.isoformat()
         overview_end = overview_to.isoformat()
         period_trips = trips[
             (trips["trip_date"] >= overview_start) & (trips["trip_date"] <= overview_end)
         ].copy() if not trips.empty else trips
-        period_shifts = shifts[
-            (shifts["work_date"] >= overview_start) & (shifts["work_date"] <= overview_end)
-        ].copy() if not shifts.empty else shifts
 
     overview_label = (
         overview_from.strftime("%d/%m/%Y")
@@ -1181,135 +1175,65 @@ elif page == "Tổng quan":
         else f"{overview_from.strftime('%d/%m/%Y')} – {overview_to.strftime('%d/%m/%Y')}"
     )
     total_trips = len(period_trips)
-    completed_trips = int((period_trips["status"] == "Đã hoàn thành").sum()) if not period_trips.empty else 0
+    completed_trips = int((period_trips["status"] == "Đã hoàn thành").sum()) if not period_trips.empty and "status" in period_trips else 0
     total_weight = float(pd.to_numeric(period_trips["cargo_weight"], errors="coerce").fillna(0).sum()) if not period_trips.empty and "cargo_weight" in period_trips else 0.0
     active_staff = len(staff)
+    completion_rate = (completed_trips / total_trips * 100) if total_trips else 0.0
 
-    st.markdown(
-        f"""
-        <div style="position:relative;overflow:hidden;border-radius:23px;padding:25px 28px 22px;
-        color:#fff;background:radial-gradient(circle at 83% 25%,rgba(255,255,255,.22),transparent 25%),
-        linear-gradient(112deg,#0754b8 0%,#087ce5 55%,#48b4f5 100%);
-        box-shadow:0 16px 36px rgba(24,101,205,.22);margin:2px 0 20px;">
-          <div style="position:absolute;right:2%;top:-48px;font-size:170px;opacity:.13">🚚</div>
-          <div style="position:relative;z-index:1;max-width:760px">
-            <div style="font-size:12px;font-weight:850;letter-spacing:.13em;opacity:.82">WAREHOUSE • TRANSPORT • OPERATIONS</div>
-            <div style="font-size:clamp(25px,3vw,36px);font-weight:900;letter-spacing:-.035em;margin-top:8px">Chào mừng bạn trở lại!</div>
-            <div style="font-size:15px;font-weight:550;opacity:.94;margin-top:5px">Quản lý kho thông minh – Vận hành hiệu quả – Phát triển bền vững</div>
-            <div style="display:flex;flex-wrap:wrap;gap:0;margin-top:22px;background:rgba(0,38,112,.22);
-            border:1px solid rgba(255,255,255,.18);border-radius:15px;padding:12px 4px">
-              <div style="padding:3px 17px;min-width:145px;border-right:1px solid rgba(255,255,255,.25)">
-                <div style="font-size:12px;opacity:.82">TỔNG QUAN KỲ NÀY</div><div style="font-size:22px;font-weight:900">{total_trips:,} chuyến</div>
-              </div>
-              <div style="padding:3px 17px;min-width:130px;border-right:1px solid rgba(255,255,255,.25)">
-                <div style="font-size:12px;opacity:.82">TỔNG KHỐI LƯỢNG</div><div style="font-size:22px;font-weight:900">{total_weight:,.0f} kg</div>
-              </div>
-              <div style="padding:3px 17px;min-width:120px;border-right:1px solid rgba(255,255,255,.25)">
-                <div style="font-size:12px;opacity:.82">HOÀN THÀNH</div><div style="font-size:22px;font-weight:900">{completed_trips:,}</div>
-              </div>
-              <div style="padding:3px 17px;min-width:110px">
-                <div style="font-size:12px;opacity:.82">NHÂN SỰ</div><div style="font-size:22px;font-weight:900">{active_staff:,}</div>
-              </div>
-            </div>
-          </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-    st.markdown("### ⚡ Truy cập nhanh")
-    module_tiles = [
-        ("🚚", "Lịch Xe", "Xem và quản lý lịch xe vận chuyển", "Lịch xuất xe 2 tấn", "#dceeff", "#0878e8"),
-        ("🗓️", "Lịch Làm Việc", "Theo dõi lịch làm việc nhân viên", "Nhân viên & ca làm", "#d9f7ed", "#079b70"),
-        ("📊", "Thống Kê Xe", "Thống kê xe và hiệu suất tài xế", "Thống kê xe & tài xế", "#eee5ff", "#7542d8"),
-        ("🏭", "Quản Lý Kho", "Quản lý hàng hóa trong kho", "Nhập – xuất kho", "#fff0dc", "#e68a12"),
-        ("📋", "Báo Cáo", "Tổng hợp báo cáo nhập xuất tồn", "Báo cáo", "#d9f7f7", "#079ba5"),
-        ("👥", "Nhân Viên", "Quản lý nhân sự và chấm công", "Nhân viên & ca làm", "#e0eaff", "#285bd5"),
+    kpis = [
+        ("🚚", "TỔNG SỐ CHUYẾN XE", f"{total_trips:,}", "Trong khoảng thời gian đã chọn", "#e7f1ff", "#1768d2"),
+        ("⚖️", "TỔNG KHỐI LƯỢNG", f"{total_weight:,.0f} kg", "Theo dữ liệu lịch xe đã lưu", "#e5f8ef", "#079b70"),
+        ("✅", "CHUYẾN HOÀN THÀNH", f"{completed_trips:,}", f"Tỷ lệ hoàn thành {completion_rate:.1f}%", "#e8f8ef", "#07945f"),
+        ("👥", "NHÂN VIÊN HOẠT ĐỘNG", f"{active_staff:,}", "Nhân viên đang ở trạng thái hoạt động", "#f0eaff", "#7045cf"),
     ]
-    tile_cols = st.columns(6)
-    for idx, (symbol, title, description, target, tint, accent) in enumerate(module_tiles):
-        with tile_cols[idx]:
+    kpi_cols = st.columns(4, gap="small")
+    for idx, (symbol, label, value, note, tint, accent) in enumerate(kpis):
+        with kpi_cols[idx]:
             st.markdown(
-                f'<div style="background:linear-gradient(150deg,#fff 0%,#f7faff 100%);'
-                f'border:1px solid #e2ebf8;border-radius:19px;padding:14px 13px 12px;'
-                f'min-height:158px;box-shadow:0 8px 24px rgba(35,75,130,.075);">'
-                f'<div style="display:flex;align-items:center;justify-content:center;width:58px;height:54px;'
-                f'border-radius:17px;background:{tint};font-size:30px;margin-bottom:11px">{symbol}</div>'
-                f'<div style="font-size:15px;font-weight:850;color:#142b4d;line-height:1.3">{title}</div>'
-                f'<div style="font-size:11px;color:#60738f;line-height:1.45;margin-top:6px;min-height:34px">{description}</div>'
+                f'<div style="min-height:112px;padding:13px 14px;border:1px solid #e0e9f5;'
+                f'border-radius:15px;background:linear-gradient(145deg,#fff,#f8fbff);'
+                f'box-shadow:0 4px 14px rgba(31,70,120,.055)">'
+                f'<div style="display:flex;align-items:center;gap:8px">'
+                f'<span style="width:32px;height:32px;display:flex;align-items:center;justify-content:center;'
+                f'border-radius:10px;background:{tint};font-size:18px">{symbol}</span>'
+                f'<span style="font-size:10px;letter-spacing:.045em;font-weight:850;color:#63758f">{label}</span></div>'
+                f'<div style="font-size:25px;line-height:1.15;font-weight:900;color:#132e58;margin:9px 0 3px">{value}</div>'
+                f'<div style="font-size:10px;color:{accent};font-weight:650">{note}</div>'
                 f'</div>',
                 unsafe_allow_html=True,
             )
-            st.button(
-                "Mở chức năng  →",
-                key=f"dashboard_module_{idx}",
-                use_container_width=True,
-                on_click=go_to_page,
-                args=(target,),
-            )
 
-    st.markdown("### 📈 Theo dõi hoạt động")
-    chart_col, schedule_col, efficiency_col = st.columns([1.45, 1.05, .72], gap="medium")
-    with chart_col:
-        st.markdown(f"#### 📊 Thống kê chuyến xe · {overview_label}")
-        if not period_trips.empty:
-            daily_counts = (
-                period_trips.assign(trip_day=period_trips["trip_date"].astype(str))
-                .groupby("trip_day").size().rename("Số chuyến").to_frame()
-            )
-            st.line_chart(daily_counts, height=245, use_container_width=True)
-        else:
-            st.info("Chưa có dữ liệu chuyến xe trong khoảng thời gian này.")
-    with schedule_col:
-        st.markdown("#### 🚚 Lịch xe gần nhất")
-        if not period_trips.empty:
-            upcoming = period_trips.sort_values(
-                ["trip_date", "departure_time"], ascending=[False, True]
-            ).head(5)
-            display_cols = [col for col in ["trip_date", "departure_time", "vehicle_plate", "driver_name", "status"] if col in upcoming.columns]
-            display_schedule = upcoming[display_cols].copy()
-            display_schedule.columns = ["Ngày", "Giờ", "Biển số", "Tài xế", "Trạng thái"][:len(display_cols)]
-            st.dataframe(display_schedule, use_container_width=True, hide_index=True, height=245)
-        else:
-            st.info("Chưa có lịch xe để hiển thị.")
-    with efficiency_col:
-        st.markdown("#### ⚡ Hiệu suất")
-        completion_rate = (completed_trips / total_trips * 100) if total_trips else 0
-        st.markdown(
-            f'<div style="min-height:185px;border-radius:19px;padding:20px 13px;'
-            f'background:linear-gradient(160deg,#e1f4ff,#cfe7ff);text-align:center;'
-            f'border:1px solid #c9e2fb;box-shadow:0 8px 22px rgba(35,75,130,.08)">'
-            f'<div style="font-size:13px;font-weight:800;color:#173b70">TỶ LỆ HOÀN THÀNH</div>'
-            f'<div style="font-size:clamp(30px,3vw,43px);font-weight:950;color:#102b59;margin:13px 0">{completion_rate:.1f}%</div>'
-            f'<div style="font-size:12px;color:#078b5d;font-weight:800">{completed_trips}/{total_trips} chuyến hoàn thành</div>'
-            f'</div>',
-            unsafe_allow_html=True,
-        )
-        st.caption("Tính từ dữ liệu lịch xe đã lưu.")
+    st.markdown(
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;'
+        'flex-wrap:wrap;margin:18px 0 9px">'
+        '<div style="font-size:16px;font-weight:850;color:#17345f">📌 Tình hình chuyến xe</div>'
+        f'<div style="font-size:11px;color:#71829b">Kỳ báo cáo: {overview_label}</div></div>',
+        unsafe_allow_html=True,
+    )
 
-    st.markdown("### 🧭 Chi tiết theo dõi")
-    detail_left, detail_right = st.columns(2)
-    with detail_left:
-        st.markdown(f"#### Lịch xe trong kỳ ({overview_label})")
-        if period_trips.empty:
-            st.info("Không có lịch xuất xe trong thời gian đã chọn.")
-        else:
-            show_trip_cols = [col for col in ["trip_date", "departure_time", "vehicle_plate", "driver_name", "route", "cargo_packages", "status"] if col in period_trips.columns]
-            st.dataframe(period_trips[show_trip_cols], use_container_width=True, hide_index=True)
-    with detail_right:
-        st.markdown(f"#### Nhân sự làm việc ({overview_label})")
-        if period_shifts.empty:
-            st.info("Không có lịch phân ca trong thời gian đã chọn.")
-        else:
-            show_shift_cols = [col for col in ["work_date", "full_name", "role", "shift_name", "start_time", "end_time", "status"] if col in period_shifts.columns]
-            st.dataframe(period_shifts[show_shift_cols], use_container_width=True, hide_index=True)
-
-    st.markdown("#### Sản lượng xe theo trạng thái")
-    if not period_trips.empty:
-        status_counts = period_trips.groupby("status").size().rename("Số chuyến")
-        st.bar_chart(status_counts, use_container_width=True)
+    if not period_trips.empty and "status" in period_trips:
+        status_counts = period_trips["status"].fillna("Chưa cập nhật").value_counts()
+        status_cols = st.columns(min(max(len(status_counts), 1), 4), gap="small")
+        for idx, (status_name, status_count) in enumerate(status_counts.items()):
+            with status_cols[idx % len(status_cols)]:
+                st.markdown(
+                    f'<div style="padding:10px 13px;border-radius:12px;border:1px solid #e3ebf6;'
+                    f'background:#fff;display:flex;align-items:center;justify-content:space-between;gap:8px">'
+                    f'<span style="font-size:12px;color:#536783;font-weight:700">{status_name}</span>'
+                    f'<span style="font-size:18px;color:#174b91;font-weight:900">{int(status_count)}</span>'
+                    f'</div>',
+                    unsafe_allow_html=True,
+                )
     else:
-        st.info("Dữ liệu biểu đồ sẽ hiển thị sau khi tạo lịch xe.")
+        st.info("Chưa có dữ liệu chuyến xe trong khoảng thời gian đã chọn.")
+
+    st.markdown(
+        '<div style="margin-top:15px;padding:10px 13px;border-radius:12px;'
+        'background:#edf5ff;border:1px solid #dce9fa;color:#526b8d;font-size:11px">'
+        'ℹ️ Số liệu được tổng hợp trực tiếp từ dữ liệu lịch xe và danh sách nhân viên đã lưu. '
+        'Để xem hoặc chỉnh sửa từng chuyến xe, vui lòng mở phân hệ <b>Lịch Xe</b>.</div>',
+        unsafe_allow_html=True,
+    )
 
 elif page == "Nhập – xuất kho":
     st.subheader("Lưu trữ nhập – xuất và theo dõi tồn kho")
