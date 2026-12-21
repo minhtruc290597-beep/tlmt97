@@ -657,13 +657,128 @@ with st.sidebar:
     st.header("Điều hướng")
     page = st.radio(
         "Chọn phân hệ",
-        ["Tổng quan", "Nhập – xuất kho", "Lịch xuất xe 2 tấn", "Nhân viên & ca làm", "Báo cáo"],
+        ["Tổng quan", "Nhập – xuất kho", "Lịch xuất xe 2 tấn", "Thống kê xe & tài xế", "Nhân viên & ca làm", "Báo cáo"],
         label_visibility="collapsed",
     )
     st.divider()
     st.caption("Hệ thống quản lý vận hành kho")
 
-if page == "Tổng quan":
+if page == "Thống kê xe & tài xế":
+    st.subheader("Thống kê hiệu suất xe & tài xế theo tháng")
+    st.caption("Tổng hợp riêng kiện lấy và kiện giao theo từng biển số xe, tài xế và từng địa điểm. Số liệu lấy từ các điểm lấy/giao đã lưu trong lịch điều phối.")
+
+    all_trips = read_table("SELECT id, trip_date, vehicle_plate, driver_name FROM trips ORDER BY trip_date DESC")
+    if all_trips.empty:
+        st.info("Chưa có dữ liệu lịch xe để thống kê.")
+    else:
+        all_trips["report_month"] = pd.to_datetime(all_trips["trip_date"], errors="coerce").dt.strftime("%Y-%m")
+        months = sorted(all_trips["report_month"].dropna().unique().tolist(), reverse=True)
+        selected_month = st.selectbox("Chọn tháng thống kê", months, index=0, key="vehicle_month_filter")
+        month_trips = all_trips[all_trips["report_month"] == selected_month].copy()
+        month_ids = month_trips["id"].astype(int).tolist()
+        placeholders = ",".join(["?"] * len(month_ids))
+        stops_month = read_table(
+            f"""SELECT t.id AS trip_id, t.trip_date, t.vehicle_plate, t.driver_name,
+                       ts.stop_type, ts.location, ts.packages, ts.weight, ts.waybill_codes
+                FROM trips t JOIN trip_stops ts ON ts.trip_id=t.id
+                WHERE t.id IN ({placeholders})
+                ORDER BY t.trip_date, t.id, ts.sequence_no""",
+            month_ids,
+        ) if month_ids else pd.DataFrame()
+
+        if stops_month.empty:
+            st.info("Tháng này chưa có điểm lấy/giao được lưu. Vui lòng kiểm tra chi tiết lịch điều phối.")
+        else:
+            stops_month["packages"] = pd.to_numeric(stops_month["packages"], errors="coerce").fillna(0)
+            stops_month["weight"] = pd.to_numeric(stops_month["weight"], errors="coerce").fillna(0)
+            stops_month["vehicle_plate"] = stops_month["vehicle_plate"].fillna("").replace("", "Chưa có biển số")
+            stops_month["driver_name"] = stops_month["driver_name"].fillna("").replace("", "Chưa phân công")
+            stops_month["location"] = stops_month["location"].fillna("").replace("", "Chưa ghi địa điểm")
+            stops_month["Số mã vận đơn"] = stops_month["waybill_codes"].apply(
+                lambda value: len([x for x in re.split(r"[,;\\n]+", str(value or "")) if x.strip() and x.strip().lower() != "nan"])
+            )
+            pickups = stops_month[stops_month["stop_type"] == "Lấy hàng"].copy()
+            deliveries = stops_month[stops_month["stop_type"] == "Giao hàng"].copy()
+
+            def summarize_stop_group(frame, keys):
+                if frame.empty:
+                    return pd.DataFrame(columns=keys + ["Số điểm", "Số mã vận đơn", "Tổng kiện", "Tổng khối lượng (kg)"])
+                return frame.groupby(keys, dropna=False).agg(
+                    Số_điểm=("location", "count"),
+                    Số_mã_vận_đơn=("Số mã vận đơn", "sum"),
+                    Tổng_kiện=("packages", "sum"),
+                    Tổng_khối_lượng_kg=("weight", "sum"),
+                ).reset_index().rename(columns={
+                    "Số_điểm": "Số điểm", "Số_mã_vận_đơn": "Số mã vận đơn",
+                    "Tổng_kiện": "Tổng kiện", "Tổng_khối_lượng_kg": "Tổng khối lượng (kg)"
+                })
+
+            vehicle_driver = stops_month.groupby(["vehicle_plate", "driver_name"], dropna=False).agg(
+                Số_chuyến=("trip_id", "nunique")
+            ).reset_index().rename(columns={
+                "vehicle_plate": "Biển số xe", "driver_name": "Tài xế", "Số_chuyến": "Số chuyến"
+            })
+            pickup_totals = summarize_stop_group(pickups, ["vehicle_plate", "driver_name"]).rename(columns={
+                "Số điểm": "Số điểm lấy", "Số mã vận đơn": "Số đơn lấy",
+                "Tổng kiện": "Tổng kiện lấy", "Tổng khối lượng (kg)": "Khối lượng lấy (kg)"
+            })
+            delivery_totals = summarize_stop_group(deliveries, ["vehicle_plate", "driver_name"]).rename(columns={
+                "Số điểm": "Số điểm giao", "Số mã vận đơn": "Số đơn giao",
+                "Tổng kiện": "Tổng kiện giao", "Tổng khối lượng (kg)": "Khối lượng giao (kg)"
+            })
+            performance = vehicle_driver.merge(pickup_totals, on=["Biển số xe", "Tài xế"], how="left").merge(
+                delivery_totals, on=["Biển số xe", "Tài xế"], how="left"
+            ).fillna(0)
+            for column in ["Số chuyến", "Số điểm lấy", "Số đơn lấy", "Tổng kiện lấy", "Số điểm giao", "Số đơn giao", "Tổng kiện giao"]:
+                if column in performance.columns:
+                    performance[column] = performance[column].round(0).astype(int)
+            performance["Tổng kiện lấy + giao"] = performance.get("Tổng kiện lấy", 0) + performance.get("Tổng kiện giao", 0)
+
+            k1, k2, k3, k4 = st.columns(4)
+            k1.metric("Số chuyến", f"{month_trips['id'].nunique():,}")
+            k2.metric("Số xe", f"{month_trips['vehicle_plate'].nunique():,}")
+            k3.metric("Tổng kiện lấy", f"{pickups['packages'].sum():,.0f}")
+            k4.metric("Tổng kiện giao", f"{deliveries['packages'].sum():,.0f}")
+
+            st.markdown("#### Hiệu suất theo xe và tài xế")
+            st.dataframe(performance.sort_values(["Tổng kiện lấy + giao", "Số chuyến"], ascending=False),
+                         use_container_width=True, hide_index=True)
+
+            st.markdown("#### Chi tiết kiện lấy theo từng địa điểm")
+            pickup_locations = summarize_stop_group(pickups, ["vehicle_plate", "driver_name", "location"]).rename(columns={
+                "vehicle_plate": "Biển số xe", "driver_name": "Tài xế", "location": "Địa điểm lấy",
+                "Số điểm": "Số lượt lấy", "Số mã vận đơn": "Số đơn", "Tổng kiện": "Tổng kiện lấy",
+                "Tổng khối lượng (kg)": "Khối lượng lấy (kg)"
+            })
+            if pickup_locations.empty:
+                st.info("Tháng này không có dữ liệu kiện lấy.")
+            else:
+                st.dataframe(pickup_locations.sort_values("Tổng kiện lấy", ascending=False), use_container_width=True, hide_index=True)
+
+            st.markdown("#### Chi tiết kiện giao theo từng địa điểm")
+            delivery_locations = summarize_stop_group(deliveries, ["vehicle_plate", "driver_name", "location"]).rename(columns={
+                "vehicle_plate": "Biển số xe", "driver_name": "Tài xế", "location": "Địa điểm giao",
+                "Số điểm": "Số lượt giao", "Số mã vận đơn": "Số đơn", "Tổng kiện": "Tổng kiện giao",
+                "Tổng khối lượng (kg)": "Khối lượng giao (kg)"
+            })
+            if delivery_locations.empty:
+                st.info("Tháng này không có dữ liệu kiện giao.")
+            else:
+                st.dataframe(delivery_locations.sort_values("Tổng kiện giao", ascending=False), use_container_width=True, hide_index=True)
+
+            st.download_button(
+                "⬇️ Xuất thống kê xe & tài xế Excel",
+                data=excel_download({
+                    "Hieu_suat_xe_tai_xe": performance,
+                    "Chi_tiet_diem_lay": pickup_locations,
+                    "Chi_tiet_diem_giao": delivery_locations,
+                    "Du_lieu_diem_lay_giao": stops_month,
+                }),
+                file_name=f"thong_ke_xe_tai_xe_{selected_month}.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            )
+
+elif page == "Tổng quan":
     trips = read_table("SELECT * FROM trips ORDER BY trip_date DESC, departure_time")
     staff = read_table("SELECT * FROM staff WHERE active=1 ORDER BY full_name")
     shifts = read_table("""
