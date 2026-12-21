@@ -719,10 +719,12 @@ if page == "Thống kê xe & tài xế":
                 "vehicle_plate": "Biển số xe", "driver_name": "Tài xế", "Số_chuyến": "Số chuyến"
             })
             pickup_totals = summarize_stop_group(pickups, ["vehicle_plate", "driver_name"]).rename(columns={
+                "vehicle_plate": "Biển số xe", "driver_name": "Tài xế",
                 "Số điểm": "Số điểm lấy", "Số mã vận đơn": "Số đơn lấy",
                 "Tổng kiện": "Tổng kiện lấy", "Tổng khối lượng (kg)": "Khối lượng lấy (kg)"
             })
             delivery_totals = summarize_stop_group(deliveries, ["vehicle_plate", "driver_name"]).rename(columns={
+                "vehicle_plate": "Biển số xe", "driver_name": "Tài xế",
                 "Số điểm": "Số điểm giao", "Số mã vận đơn": "Số đơn giao",
                 "Tổng kiện": "Tổng kiện giao", "Tổng khối lượng (kg)": "Khối lượng giao (kg)"
             })
