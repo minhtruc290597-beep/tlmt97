@@ -302,10 +302,27 @@ def make_summary(df):
 
 
 def excel_download(sheets):
+    """Xuất Excel an toàn: loại timezone khỏi datetime mà không sửa dữ liệu gốc."""
     buffer = io.BytesIO()
     with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
-        for name, frame in sheets.items():
-            frame.to_excel(writer, sheet_name=name[:31], index=False)
+        for name, source_frame in sheets.items():
+            frame = source_frame.copy()
+
+            # Excel không hỗ trợ datetime có timezone; chuyển về giờ địa phương
+            # đang hiển thị và bỏ thông tin timezone chỉ trên bản xuất.
+            for column in frame.columns:
+                series = frame[column]
+                if isinstance(series.dtype, pd.DatetimeTZDtype):
+                    frame[column] = series.dt.tz_localize(None)
+                elif series.dtype == "object":
+                    frame[column] = series.map(
+                        lambda value: value.replace(tzinfo=None)
+                        if getattr(value, "tzinfo", None) is not None
+                        and getattr(value, "replace", None) is not None
+                        else value
+                    )
+
+            frame.to_excel(writer, sheet_name=str(name)[:31], index=False)
     buffer.seek(0)
     return buffer.getvalue()
 
