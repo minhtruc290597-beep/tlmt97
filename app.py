@@ -657,13 +657,72 @@ with st.sidebar:
     st.header("Điều hướng")
     page = st.radio(
         "Chọn phân hệ",
-        ["Tổng quan", "Nhập – xuất kho", "Lịch xuất xe 2 tấn", "Thống kê xe & tài xế", "Nhân viên & ca làm", "Báo cáo"],
+        ["Tổng quan", "Nhập – xuất kho", "Lịch xuất xe 2 tấn", "Thống kê xe & tài xế", "Nhân viên & ca làm", "Báo cáo", "Quản lý dữ liệu"],
         label_visibility="collapsed",
     )
     st.divider()
     st.caption("Hệ thống quản lý vận hành kho")
 
-if page == "Thống kê xe & tài xế":
+if page == "Quản lý dữ liệu":
+    st.subheader("Quản lý dữ liệu nhập – xuất – tồn kho")
+    st.warning(
+        "Khu vực quản trị dữ liệu. Thao tác xóa sẽ xóa toàn bộ giao dịch nhập/xuất "
+        "và lịch sử các lần nhập file trong Supabase. Không thể khôi phục sau khi xác nhận."
+    )
+
+    inventory_counts = read_table("""
+        SELECT
+            (SELECT COUNT(*) FROM inventory_transactions) AS transaction_count,
+            (SELECT COUNT(*) FROM import_batches) AS batch_count
+    """)
+    transaction_count = int(inventory_counts.iloc[0]["transaction_count"]) if not inventory_counts.empty else 0
+    batch_count = int(inventory_counts.iloc[0]["batch_count"]) if not inventory_counts.empty else 0
+
+    count_col1, count_col2 = st.columns(2)
+    count_col1.metric("Tổng giao dịch nhập – xuất", f"{transaction_count:,}")
+    count_col2.metric("Lịch sử nhập file", f"{batch_count:,}")
+
+    st.markdown("#### Xóa toàn bộ dữ liệu nhập – xuất – tồn")
+    st.write(
+        "Chức năng này chỉ tác động đến hai bảng `inventory_transactions` "
+        "và `import_batches`. Dữ liệu lịch xe, điểm lấy/giao, nhân viên, "
+        "ca làm và cấu trúc bảng sẽ được giữ nguyên."
+    )
+    st.caption("Khuyến nghị: tải bản sao lưu Excel trước khi thực hiện nếu còn cần đối chiếu.")
+
+    confirm_delete_inventory = st.checkbox(
+        "Tôi hiểu thao tác này sẽ xóa vĩnh viễn toàn bộ dữ liệu nhập – xuất kho.",
+        key="confirm_delete_inventory_data",
+    )
+    typed_confirmation = st.text_input(
+        'Nhập chính xác cụm từ "XOA DU LIEU" để mở khóa nút xóa',
+        key="typed_delete_inventory_confirmation",
+        placeholder="XOA DU LIEU",
+    )
+
+    ready_to_delete = confirm_delete_inventory and typed_confirmation.strip() == "XOA DU LIEU"
+    if st.button(
+        "🗑️ XÓA TOÀN BỘ DỮ LIỆU NHẬP – XUẤT – TỒN",
+        type="primary",
+        disabled=not ready_to_delete or (transaction_count == 0 and batch_count == 0),
+        use_container_width=True,
+        key="delete_all_inventory_data",
+    ):
+        try:
+            with db() as conn:
+                conn.execute("DELETE FROM inventory_transactions")
+                conn.execute("DELETE FROM import_batches")
+                conn.commit()
+            _read_table_cached.clear()
+            st.session_state["confirm_delete_inventory_data"] = False
+            st.session_state["typed_delete_inventory_confirmation"] = ""
+            st.success("Đã xóa toàn bộ dữ liệu giao dịch nhập – xuất và lịch sử nhập file.")
+            st.rerun()
+        except Exception as exc:
+            st.error("Không thể xóa dữ liệu. Giao dịch đã được hoàn tác nếu phát sinh lỗi.")
+            st.caption(f"Chi tiết lỗi: {type(exc).__name__}: {exc}")
+
+elif page == "Thống kê xe & tài xế":
     st.subheader("Thống kê hiệu suất xe & tài xế theo khoảng thời gian")
     st.caption("Tổng hợp riêng kiện lấy và kiện giao theo từng biển số xe, tài xế và từng địa điểm. Số liệu lấy từ các điểm lấy/giao đã lưu trong lịch điều phối.")
 
