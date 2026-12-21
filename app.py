@@ -653,42 +653,57 @@ st.markdown(
         from { opacity: 0; transform: translateY(6px); }
         to   { opacity: 1; transform: translateY(0); }
       }
-      section[data-testid="stSidebar"] {
-        background: #101318;
-        border-right: 1px solid rgba(255,255,255,.08);
+      :root { --hub-blue:#2563eb; --hub-ink:#12213d; --hub-muted:#64748b; }
+      [data-testid="stAppViewContainer"] {
+        background:
+          radial-gradient(circle at 88% 4%, rgba(59,130,246,.10), transparent 26rem),
+          linear-gradient(180deg,#f4f7fd 0%,#f8faff 54%,#f1f5fb 100%);
       }
-      section[data-testid="stSidebar"] * { color: #eef2f7; }
+      .block-container { max-width: 1600px; padding-top: 1.35rem; padding-bottom: 3rem; }
+      h1 { color:#12213d; letter-spacing:-.035em; font-weight:850; }
+      h2,h3,h4 { color:#172b4d; letter-spacing:-.02em; }
+      [data-testid="stCaptionContainer"] { color:#64748b; }
+      section[data-testid="stSidebar"] {
+        background: linear-gradient(180deg,#101a2d 0%,#142746 58%,#10203a 100%);
+        border-right: 1px solid rgba(255,255,255,.10);
+        box-shadow: 8px 0 28px rgba(15,23,42,.10);
+      }
+      section[data-testid="stSidebar"] * { color:#eef4ff; }
+      section[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] h2 {
+        color:#fff; font-size:1.18rem; letter-spacing:-.02em;
+      }
       section[data-testid="stSidebar"] [data-testid="stRadio"] label {
-        padding: 10px 12px;
-        border-radius: 12px;
-        margin: 3px 0;
-        transition: background .18s ease;
+        padding: 11px 13px; border-radius:13px; margin:4px 0;
+        border:1px solid transparent; transition:all .18s ease;
       }
       section[data-testid="stSidebar"] [data-testid="stRadio"] label:hover {
-        background: rgba(255,255,255,.10);
+        background:rgba(255,255,255,.10); border-color:rgba(255,255,255,.10);
       }
-      div[data-testid="stButton"] button {
-        border-radius: 14px;
-        min-height: 54px;
-        font-weight: 650;
-        border: 1px solid rgba(37,99,235,.18);
-        box-shadow: 0 4px 14px rgba(15,23,42,.06);
-        transition: transform .16s ease, box-shadow .16s ease;
+      section[data-testid="stSidebar"] [data-testid="stRadio"] label:has(input:checked) {
+        background:linear-gradient(105deg,#ffffff,#eaf2ff);
+        box-shadow:0 5px 18px rgba(0,0,0,.15);
       }
-      div[data-testid="stButton"] button:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 8px 20px rgba(37,99,235,.14);
-        border-color: #3b82f6;
+      section[data-testid="stSidebar"] [data-testid="stRadio"] label:has(input:checked) * { color:#173b78 !important; font-weight:750; }
+      div[data-testid="stButton"] button, div[data-testid="stDownloadButton"] button {
+        border-radius:14px; min-height:48px; font-weight:700;
+        border:1px solid #dbe6f6; box-shadow:0 5px 16px rgba(15,23,42,.055);
+        transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease;
+      }
+      div[data-testid="stButton"] button:hover, div[data-testid="stDownloadButton"] button:hover {
+        transform:translateY(-2px); box-shadow:0 10px 22px rgba(37,99,235,.14); border-color:#7aa8f8;
+      }
+      [data-testid="stMetric"], [data-testid="stDataFrame"], [data-testid="stTable"] {
+        border-radius:16px; overflow:hidden;
       }
       [data-testid="stMetric"] {
-        background: #ffffff;
-        border: 1px solid #e8edf5;
-        border-radius: 16px;
-        padding: 14px 16px;
-        box-shadow: 0 4px 16px rgba(15,23,42,.04);
+        background:linear-gradient(145deg,#fff,#f8fbff); border:1px solid #e5edf8;
+        padding:15px 17px; box-shadow:0 6px 20px rgba(15,23,42,.045);
       }
+      [data-testid="stExpander"] { border:1px solid #e4ebf5; border-radius:15px; background:rgba(255,255,255,.78); }
+      div[data-testid="stAlert"] { border-radius:14px; }
       @media (max-width: 700px) {
-        .block-container { padding-left: 1rem; padding-right: 1rem; }
+        .block-container { padding: .8rem .8rem 2rem; }
+        section[data-testid="stSidebar"] { min-width: 245px; }
       }
     </style>
     """,
@@ -1004,6 +1019,20 @@ elif page == "Tổng quan":
         ORDER BY s.work_date DESC, s.start_time
     """)
     st.subheader("Tổng quan vận hành")
+    st.markdown(
+        """
+        <div style="position:relative;overflow:hidden;border-radius:22px;padding:25px 28px;
+        color:#fff;background:radial-gradient(circle at 82% 20%,rgba(255,255,255,.24),transparent 24%),
+        linear-gradient(112deg,#123b83 0%,#1769cf 54%,#3195ef 100%);
+        box-shadow:0 14px 34px rgba(37,99,235,.20);margin:8px 0 22px;">
+          <div style="font-size:12px;font-weight:800;letter-spacing:.13em;opacity:.82">WAREHOUSE • TRANSPORT • OPERATIONS</div>
+          <div style="font-size:clamp(23px,3vw,34px);font-weight:850;letter-spacing:-.035em;margin-top:8px">Vận hành kho thông minh</div>
+          <div style="font-size:14px;opacity:.9;margin-top:5px">Quản lý tập trung · Điều phối chính xác · Theo dõi hiệu suất</div>
+          <div style="position:absolute;right:30px;bottom:-22px;font-size:112px;opacity:.18;filter:grayscale(1)">🚚</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
     st.caption("Truy cập nhanh các phân hệ — chọn biểu tượng để mở chức năng tương ứng.")
 
     module_tiles = [
@@ -1018,12 +1047,14 @@ elif page == "Tổng quan":
     for idx, (symbol, title, description, target) in enumerate(module_tiles):
         with tile_cols[idx % 3]:
             st.markdown(
-                f'<div style="background:linear-gradient(135deg,#ffffff,#f4f8ff);'
-                f'border:1px solid #e4ebf5;border-radius:16px;padding:14px 16px 4px;'
-                f'min-height:88px;margin:4px 0 6px;">'
-                f'<div style="font-size:27px;line-height:1.3">{symbol}</div>'
-                f'<div style="font-weight:750;color:#172033">{title}</div>'
-                f'<div style="font-size:12px;color:#64748b">{description}</div></div>',
+                f'<div style="background:linear-gradient(145deg,#ffffff 0%,#f3f7ff 100%);'
+                f'border:1px solid #e1eaf8;border-radius:19px;padding:17px 17px 13px;'
+                f'min-height:130px;margin:4px 0 7px;box-shadow:0 8px 22px rgba(30,64,120,.07);">'
+                f'<div style="display:inline-flex;align-items:center;justify-content:center;'
+                f'width:48px;height:48px;border-radius:15px;background:linear-gradient(145deg,#e4efff,#d6e6ff);'
+                f'font-size:27px;margin-bottom:10px">{symbol}</div>'
+                f'<div style="font-weight:800;color:#172b4d;font-size:15px">{title}</div>'
+                f'<div style="font-size:12px;color:#64748b;line-height:1.45;margin-top:4px">{description}</div></div>',
                 unsafe_allow_html=True,
             )
             st.button(
