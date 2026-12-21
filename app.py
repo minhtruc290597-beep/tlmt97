@@ -664,17 +664,29 @@ with st.sidebar:
     st.caption("Hệ thống quản lý vận hành kho")
 
 if page == "Thống kê xe & tài xế":
-    st.subheader("Thống kê hiệu suất xe & tài xế theo tháng")
+    st.subheader("Thống kê hiệu suất xe & tài xế theo khoảng thời gian")
     st.caption("Tổng hợp riêng kiện lấy và kiện giao theo từng biển số xe, tài xế và từng địa điểm. Số liệu lấy từ các điểm lấy/giao đã lưu trong lịch điều phối.")
 
     all_trips = read_table("SELECT id, trip_date, vehicle_plate, driver_name FROM trips ORDER BY trip_date DESC")
     if all_trips.empty:
         st.info("Chưa có dữ liệu lịch xe để thống kê.")
     else:
-        all_trips["report_month"] = pd.to_datetime(all_trips["trip_date"], errors="coerce").dt.strftime("%Y-%m")
-        months = sorted(all_trips["report_month"].dropna().unique().tolist(), reverse=True)
-        selected_month = st.selectbox("Chọn tháng thống kê", months, index=0, key="vehicle_month_filter")
-        month_trips = all_trips[all_trips["report_month"] == selected_month].copy()
+        filter_col1, filter_col2 = st.columns(2)
+        report_from = filter_col1.date_input(
+            "Từ ngày", value=date.today().replace(day=1), key="vehicle_report_from"
+        )
+        report_to = filter_col2.date_input(
+            "Đến ngày", value=date.today(), key="vehicle_report_to"
+        )
+        if report_from > report_to:
+            st.error("Ngày bắt đầu không được lớn hơn ngày kết thúc.")
+            month_trips = all_trips.iloc[0:0].copy()
+        else:
+            month_trips = all_trips[
+                (all_trips["trip_date"] >= report_from.isoformat())
+                & (all_trips["trip_date"] <= report_to.isoformat())
+            ].copy()
+        period_label = f"{report_from.isoformat()}_{report_to.isoformat()}"
         month_ids = month_trips["id"].astype(int).tolist()
         placeholders = ",".join(["?"] * len(month_ids))
         stops_month = read_table(
@@ -687,7 +699,7 @@ if page == "Thống kê xe & tài xế":
         ) if month_ids else pd.DataFrame()
 
         if stops_month.empty:
-            st.info("Tháng này chưa có điểm lấy/giao được lưu. Vui lòng kiểm tra chi tiết lịch điều phối.")
+            st.info("Khoảng thời gian này chưa có điểm lấy/giao được lưu. Vui lòng kiểm tra chi tiết lịch điều phối.")
         else:
             stops_month["packages"] = pd.to_numeric(stops_month["packages"], errors="coerce").fillna(0)
             stops_month["weight"] = pd.to_numeric(stops_month["weight"], errors="coerce").fillna(0)
@@ -753,7 +765,7 @@ if page == "Thống kê xe & tài xế":
                 "Tổng khối lượng (kg)": "Khối lượng lấy (kg)"
             })
             if pickup_locations.empty:
-                st.info("Tháng này không có dữ liệu kiện lấy.")
+                st.info("Khoảng thời gian này không có dữ liệu kiện lấy.")
             else:
                 st.dataframe(pickup_locations.sort_values("Tổng kiện lấy", ascending=False), use_container_width=True, hide_index=True)
 
@@ -764,7 +776,7 @@ if page == "Thống kê xe & tài xế":
                 "Tổng khối lượng (kg)": "Khối lượng giao (kg)"
             })
             if delivery_locations.empty:
-                st.info("Tháng này không có dữ liệu kiện giao.")
+                st.info("Khoảng thời gian này không có dữ liệu kiện giao.")
             else:
                 st.dataframe(delivery_locations.sort_values("Tổng kiện giao", ascending=False), use_container_width=True, hide_index=True)
 
@@ -776,7 +788,7 @@ if page == "Thống kê xe & tài xế":
                     "Chi_tiet_diem_giao": delivery_locations,
                     "Du_lieu_diem_lay_giao": stops_month,
                 }),
-                file_name=f"thong_ke_xe_tai_xe_{selected_month}.xlsx",
+                file_name=f"thong_ke_xe_tai_xe_{period_label}.xlsx",
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             )
 
