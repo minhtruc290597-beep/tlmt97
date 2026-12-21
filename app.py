@@ -695,7 +695,7 @@ if page == "Thống kê xe & tài xế":
             stops_month["driver_name"] = stops_month["driver_name"].fillna("").replace("", "Chưa phân công")
             stops_month["location"] = stops_month["location"].fillna("").replace("", "Chưa ghi địa điểm")
             stops_month["Số mã vận đơn"] = stops_month["waybill_codes"].apply(
-                lambda value: len([x for x in re.split(r"[,;\\n]+", str(value or "")) if x.strip() and x.strip().lower() != "nan"])
+                lambda value: len([x for x in re.split(r"[,;\n]+", str(value or "")) if x.strip() and x.strip().lower() != "nan"])
             )
             pickups = stops_month[stops_month["stop_type"] == "Lấy hàng"].copy()
             deliveries = stops_month[stops_month["stop_type"] == "Giao hàng"].copy()
