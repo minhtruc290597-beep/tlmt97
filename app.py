@@ -1760,11 +1760,17 @@ elif page == "Báo cáo":
                 monthly_summary = summarize_inventory_period(inv_period, "report_month")
                 in_rows = inv_period[inv_period["transaction_type"] == "Nhập"]
                 out_rows = inv_period[inv_period["transaction_type"] == "Xuất"]
-                m1, m2, m3, m4 = st.columns(4)
-                m1.metric("Tổng kiện nhập", f"{in_rows['packages'].sum():,.0f}")
-                m2.metric("Tổng kiện xuất", f"{out_rows['packages'].sum():,.0f}")
-                m3.metric("Trọng lượng nhập", f"{in_rows['weight'].sum():,.2f} kg")
-                m4.metric("Trọng lượng xuất", f"{out_rows['weight'].sum():,.2f} kg")
+                total_in_weight = pd.to_numeric(in_rows["weight"], errors="coerce").fillna(0).sum()
+                total_out_weight = pd.to_numeric(out_rows["weight"], errors="coerce").fillna(0).sum()
+                total_in_packages = pd.to_numeric(in_rows["packages"], errors="coerce").fillna(0).sum()
+                total_out_packages = pd.to_numeric(out_rows["packages"], errors="coerce").fillna(0).sum()
+
+                m1, m2, m3, m4, m5 = st.columns(5)
+                m1.metric("Tổng kiện nhập", f"{total_in_packages:,.0f}")
+                m2.metric("Tổng kiện xuất", f"{total_out_packages:,.0f}")
+                m3.metric("Trọng lượng nhập", f"{total_in_weight:,.2f} kg")
+                m4.metric("Trọng lượng xuất", f"{total_out_weight:,.2f} kg")
+                m5.metric("Tổng kg nhập + xuất", f"{total_in_weight + total_out_weight:,.2f} kg")
                 by_warehouse = inv_period.groupby(["warehouse", "transaction_type"]).agg(
                     So_giao_dich=("id", "count"), Tong_kien=("packages", "sum"), Tong_kg=("weight", "sum")
                 ).reset_index()
