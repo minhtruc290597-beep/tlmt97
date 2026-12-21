@@ -1613,9 +1613,16 @@ elif page == "Nhân viên & ca làm":
                            ORDER BY s.work_date DESC, s.start_time""")
     st.markdown("#### Lịch làm việc và chấm công")
     if not shifts.empty:
-        shift_period = st.date_input(
-            "Chọn ngày hoặc khoảng thời gian xem lịch",
-            value=(date.today(), date.today()),
+        filter_staff_col, filter_date_col = st.columns([1.2, 2])
+        staff_options = ["Tất cả nhân viên"] + sorted(shifts["full_name"].dropna().astype(str).unique().tolist())
+        selected_staff_name = filter_staff_col.selectbox(
+            "Chọn nhân viên cần kiểm tra",
+            staff_options,
+            key="shift_staff_filter",
+        )
+        shift_period = filter_date_col.date_input(
+            "Chọn khoảng thời gian",
+            value=(date.today().replace(day=1), date.today()),
             key="shift_filter",
         )
         if isinstance(shift_period, (tuple, list)):
@@ -1631,6 +1638,44 @@ elif page == "Nhân viên & ca làm":
                 (shifts["work_date"] >= shift_from.isoformat())
                 & (shifts["work_date"] <= shift_to.isoformat())
             ].copy()
+            if selected_staff_name != "Tất cả nhân viên":
+                day_shifts = day_shifts[day_shifts["full_name"] == selected_staff_name].copy()
+
+        def _minutes_from_time(value):
+            if value is None or pd.isna(value) or str(value).strip() in ("", "None", "nan", "NaT"):
+                return None
+            try:
+                parsed = time.fromisoformat(str(value).strip())
+                return parsed.hour * 60 + parsed.minute
+            except (ValueError, TypeError):
+                return None
+
+        attended_rows = day_shifts[
+            day_shifts["check_in"].notna() & day_shifts["check_out"].notna()
+        ].copy()
+        attended_rows = attended_rows[
+            attended_rows["check_in"].astype(str).str.strip().ne("")
+            & attended_rows["check_out"].astype(str).str.strip().ne("")
+        ]
+        worked_days = attended_rows["work_date"].nunique()
+        overtime_minutes = 0
+        for _, attendance_row in attended_rows.iterrows():
+            actual_out = _minutes_from_time(attendance_row["check_out"])
+            scheduled_out = _minutes_from_time(attendance_row["end_time"])
+            if actual_out is not None and scheduled_out is not None:
+                # Chỉ tính thời gian ra muộn hơn giờ kết thúc ca đã xếp.
+                overtime_minutes += max(0, actual_out - scheduled_out)
+        overtime_hours = overtime_minutes / 60
+
+        metric1, metric2, metric3 = st.columns(3)
+        metric1.metric("Số ngày đi làm", f"{worked_days:,} ngày")
+        metric2.metric("Tổng giờ tăng ca", f"{overtime_hours:,.2f} giờ")
+        metric3.metric("Số ca đã chấm công", f"{len(attended_rows):,} ca")
+        st.caption(
+            f"Nhân viên: {selected_staff_name} | "
+            f"Thời gian: {shift_from.strftime('%d/%m/%Y')} – {shift_to.strftime('%d/%m/%Y')}. "
+            "Ngày đi làm tính theo ngày có đủ giờ vào và giờ ra; tăng ca tính phần giờ ra thực tế muộn hơn giờ kết thúc ca."
+        )
         st.dataframe(day_shifts[["id", "work_date", "full_name", "role", "shift_name", "start_time", "end_time", "check_in", "check_out", "status"]],
                      use_container_width=True, hide_index=True)
         if not day_shifts.empty:
