@@ -653,6 +653,43 @@ st.markdown(
         from { opacity: 0; transform: translateY(6px); }
         to   { opacity: 1; transform: translateY(0); }
       }
+      section[data-testid="stSidebar"] {
+        background: #101318;
+        border-right: 1px solid rgba(255,255,255,.08);
+      }
+      section[data-testid="stSidebar"] * { color: #eef2f7; }
+      section[data-testid="stSidebar"] [data-testid="stRadio"] label {
+        padding: 10px 12px;
+        border-radius: 12px;
+        margin: 3px 0;
+        transition: background .18s ease;
+      }
+      section[data-testid="stSidebar"] [data-testid="stRadio"] label:hover {
+        background: rgba(255,255,255,.10);
+      }
+      div[data-testid="stButton"] button {
+        border-radius: 14px;
+        min-height: 54px;
+        font-weight: 650;
+        border: 1px solid rgba(37,99,235,.18);
+        box-shadow: 0 4px 14px rgba(15,23,42,.06);
+        transition: transform .16s ease, box-shadow .16s ease;
+      }
+      div[data-testid="stButton"] button:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 20px rgba(37,99,235,.14);
+        border-color: #3b82f6;
+      }
+      [data-testid="stMetric"] {
+        background: #ffffff;
+        border: 1px solid #e8edf5;
+        border-radius: 16px;
+        padding: 14px 16px;
+        box-shadow: 0 4px 16px rgba(15,23,42,.04);
+      }
+      @media (max-width: 700px) {
+        .block-container { padding-left: 1rem; padding-right: 1rem; }
+      }
     </style>
     """,
     unsafe_allow_html=True,
@@ -661,12 +698,29 @@ st.markdown(
 st.title("📦 QUẢN LÝ KHO & ĐIỀU PHỐI VẬN TẢI")
 st.caption("Quản lý nhập – xuất kho • Lịch xe 2 tấn • Nhân sự • Chấm công • Báo cáo")
 
+NAV_ITEMS = [
+    ("Tổng quan", "🏠 Tổng quan"),
+    ("Nhập – xuất kho", "📦 Nhập – xuất kho"),
+    ("Lịch xuất xe 2 tấn", "🚚 Lịch xe 2 tấn"),
+    ("Thống kê xe & tài xế", "📊 Thống kê xe & tài xế"),
+    ("Nhân viên & ca làm", "🗓️ Nhân viên & ca làm"),
+    ("Báo cáo", "📈 Báo cáo"),
+    ("Quản lý dữ liệu", "🗄️ Quản lý dữ liệu"),
+]
+
+def go_to_page(target):
+    st.session_state["main_navigation"] = target
+
 with st.sidebar:
-    st.header("Điều hướng")
+    st.markdown("## 🚛 KS Warehouse Hub")
+    st.caption("TRUNG TÂM ĐIỀU HÀNH KHO")
+    st.divider()
     page = st.radio(
         "Chọn phân hệ",
-        ["Tổng quan", "Nhập – xuất kho", "Lịch xuất xe 2 tấn", "Thống kê xe & tài xế", "Nhân viên & ca làm", "Báo cáo", "Quản lý dữ liệu"],
+        [item[0] for item in NAV_ITEMS],
+        format_func=lambda value: next((label for name, label in NAV_ITEMS if name == value), value),
         label_visibility="collapsed",
+        key="main_navigation",
     )
     st.divider()
     st.caption("Hệ thống quản lý vận hành kho")
@@ -950,6 +1004,35 @@ elif page == "Tổng quan":
         ORDER BY s.work_date DESC, s.start_time
     """)
     st.subheader("Tổng quan vận hành")
+    st.caption("Truy cập nhanh các phân hệ — chọn biểu tượng để mở chức năng tương ứng.")
+
+    module_tiles = [
+        ("📦", "Nhập – xuất kho", "Quản lý dữ liệu hàng hóa", "Nhập – xuất kho"),
+        ("🚚", "Lịch xe 2 tấn", "Điều phối chuyến và điểm lấy/giao", "Lịch xuất xe 2 tấn"),
+        ("📊", "Thống kê xe", "Hiệu suất theo xe và tài xế", "Thống kê xe & tài xế"),
+        ("🗓️", "Lịch & nhân sự", "Ca làm, nhân viên và chấm công", "Nhân viên & ca làm"),
+        ("📈", "Báo cáo", "Báo cáo tổng hợp theo thời gian", "Báo cáo"),
+        ("🗄️", "Dữ liệu kho", "Quản lý file và dữ liệu đã lưu", "Quản lý dữ liệu"),
+    ]
+    tile_cols = st.columns(3)
+    for idx, (symbol, title, description, target) in enumerate(module_tiles):
+        with tile_cols[idx % 3]:
+            st.markdown(
+                f'<div style="background:linear-gradient(135deg,#ffffff,#f4f8ff);'
+                f'border:1px solid #e4ebf5;border-radius:16px;padding:14px 16px 4px;'
+                f'min-height:88px;margin:4px 0 6px;">'
+                f'<div style="font-size:27px;line-height:1.3">{symbol}</div>'
+                f'<div style="font-weight:750;color:#172033">{title}</div>'
+                f'<div style="font-size:12px;color:#64748b">{description}</div></div>',
+                unsafe_allow_html=True,
+            )
+            st.button(
+                f"Mở {title} →",
+                key=f"dashboard_module_{idx}",
+                use_container_width=True,
+                on_click=go_to_page,
+                args=(target,),
+            )
     overview_period = st.date_input(
         "Chọn ngày hoặc khoảng thời gian xem tổng quan",
         value=(date.today().replace(day=1), date.today()),
