@@ -799,12 +799,19 @@ elif page == "Thống kê xe & tài xế":
     if all_trips.empty:
         st.info("Chưa có dữ liệu lịch xe để thống kê.")
     else:
-        filter_col1, filter_col2 = st.columns(2)
+        filter_col1, filter_col2, filter_col3 = st.columns([1, 1, 1.4])
         report_from = filter_col1.date_input(
             "Từ ngày", value=date.today().replace(day=1), key="vehicle_report_from"
         )
         report_to = filter_col2.date_input(
             "Đến ngày", value=date.today(), key="vehicle_report_to"
+        )
+        driver_names = sorted(
+            all_trips["driver_name"].fillna("").astype(str).str.strip().replace("", "Chưa phân công").unique().tolist()
+        )
+        driver_options = ["Tất cả tài xế"] + driver_names
+        selected_driver = filter_col3.selectbox(
+            "Chọn tài xế", driver_options, key="vehicle_report_driver"
         )
         if report_from > report_to:
             st.error("Ngày bắt đầu không được lớn hơn ngày kết thúc.")
@@ -814,6 +821,9 @@ elif page == "Thống kê xe & tài xế":
                 (all_trips["trip_date"] >= report_from.isoformat())
                 & (all_trips["trip_date"] <= report_to.isoformat())
             ].copy()
+            if selected_driver != "Tất cả tài xế":
+                normalized_driver = month_trips["driver_name"].fillna("").astype(str).str.strip().replace("", "Chưa phân công")
+                month_trips = month_trips[normalized_driver == selected_driver].copy()
         period_label = f"{report_from.isoformat()}_{report_to.isoformat()}"
         month_ids = month_trips["id"].astype(int).tolist()
         placeholders = ",".join(["?"] * len(month_ids))
@@ -876,11 +886,22 @@ elif page == "Thống kê xe & tài xế":
                     performance[column] = performance[column].round(0).astype(int)
             performance["Tổng kiện lấy + giao"] = performance.get("Tổng kiện lấy", 0) + performance.get("Tổng kiện giao", 0)
 
-            k1, k2, k3, k4 = st.columns(4)
+            total_received_kg = float(pickups["weight"].sum())
+            total_delivered_kg = float(deliveries["weight"].sum())
+            total_handled_kg = total_received_kg + total_delivered_kg
+
+            k1, k2, k3, k4, k5 = st.columns(5)
             k1.metric("Số chuyến", f"{month_trips['id'].nunique():,}")
             k2.metric("Số xe", f"{month_trips['vehicle_plate'].nunique():,}")
-            k3.metric("Tổng kiện lấy", f"{pickups['packages'].sum():,.0f}")
-            k4.metric("Tổng kiện giao", f"{deliveries['packages'].sum():,.0f}")
+            k3.metric("Tổng kg nhận", f"{total_received_kg:,.2f} kg")
+            k4.metric("Tổng kg giao", f"{total_delivered_kg:,.2f} kg")
+            k5.metric("Tổng kg giao nhận", f"{total_handled_kg:,.2f} kg")
+
+            st.caption(
+                f"Đang xem: {selected_driver} | "
+                f"{report_from.strftime('%d/%m/%Y')} – {report_to.strftime('%d/%m/%Y')}. "
+                "Tổng kg giao nhận = kg nhận + kg giao."
+            )
 
             st.markdown("#### Hiệu suất theo xe và tài xế")
             st.dataframe(performance.sort_values(["Tổng kiện lấy + giao", "Số chuyến"], ascending=False),
