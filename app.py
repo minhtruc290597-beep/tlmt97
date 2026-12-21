@@ -716,6 +716,50 @@ st.markdown(
         box-shadow:0 5px 18px rgba(0,0,0,.15);
       }
       section[data-testid="stSidebar"] [data-testid="stRadio"] label:has(input:checked) * { color:#173b78 !important; font-weight:750; }
+
+      /* Sidebar navigation: force readable contrast on Streamlit secondary buttons.
+         The sidebar's global light-text rule was overriding the white button surfaces. */
+      section[data-testid="stSidebar"] div[data-testid="stButton"] > button,
+      section[data-testid="stSidebar"] button[kind="secondary"],
+      section[data-testid="stSidebar"] [data-testid="stBaseButton-secondary"] {
+        background:#ffffff !important;
+        color:#17345f !important;
+        -webkit-text-fill-color:#17345f !important;
+        border:1px solid #d8e5f7 !important;
+        font-weight:800 !important;
+        opacity:1 !important;
+      }
+      section[data-testid="stSidebar"] div[data-testid="stButton"] > button *,
+      section[data-testid="stSidebar"] button[kind="secondary"] *,
+      section[data-testid="stSidebar"] [data-testid="stBaseButton-secondary"] * {
+        color:#17345f !important;
+        -webkit-text-fill-color:#17345f !important;
+        opacity:1 !important;
+        font-weight:800 !important;
+      }
+      section[data-testid="stSidebar"] div[data-testid="stButton"] > button:hover,
+      section[data-testid="stSidebar"] button[kind="secondary"]:hover,
+      section[data-testid="stSidebar"] [data-testid="stBaseButton-secondary"]:hover {
+        background:#e8f1ff !important;
+        border-color:#8db8f5 !important;
+      }
+      section[data-testid="stSidebar"] div[data-testid="stButton"] > button[kind="primary"],
+      section[data-testid="stSidebar"] button[kind="primary"],
+      section[data-testid="stSidebar"] [data-testid="stBaseButton-primary"] {
+        background:linear-gradient(105deg,#1768d2,#2789ee) !important;
+        color:#ffffff !important;
+        -webkit-text-fill-color:#ffffff !important;
+        border:1px solid rgba(255,255,255,.65) !important;
+        font-weight:850 !important;
+      }
+      section[data-testid="stSidebar"] div[data-testid="stButton"] > button[kind="primary"] *,
+      section[data-testid="stSidebar"] button[kind="primary"] *,
+      section[data-testid="stSidebar"] [data-testid="stBaseButton-primary"] * {
+        color:#ffffff !important;
+        -webkit-text-fill-color:#ffffff !important;
+        font-weight:850 !important;
+      }
+
       div[data-testid="stButton"] button, div[data-testid="stDownloadButton"] button {
         border-radius:14px; min-height:48px; font-weight:700;
         border:1px solid #dbe6f6; box-shadow:0 5px 16px rgba(15,23,42,.055);
