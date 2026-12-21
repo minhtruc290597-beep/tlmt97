@@ -666,8 +666,8 @@ with st.sidebar:
 if page == "Quản lý dữ liệu":
     st.subheader("Quản lý dữ liệu nhập – xuất – tồn kho")
     st.warning(
-        "Khu vực quản trị dữ liệu. Thao tác xóa sẽ xóa toàn bộ giao dịch nhập/xuất "
-        "và lịch sử các lần nhập file trong Supabase. Không thể khôi phục sau khi xác nhận."
+        "Bạn có thể xóa riêng từng file đã nhập hoặc xóa toàn bộ dữ liệu nhập/xuất. "
+        "Thao tác xóa không thể khôi phục."
     )
 
     inventory_counts = read_table("""
@@ -682,20 +682,83 @@ if page == "Quản lý dữ liệu":
     count_col1.metric("Tổng giao dịch nhập – xuất", f"{transaction_count:,}")
     count_col2.metric("Lịch sử nhập file", f"{batch_count:,}")
 
-    st.markdown("#### Xóa toàn bộ dữ liệu nhập – xuất – tồn")
+    st.markdown("#### 1. Xóa dữ liệu theo từng file")
+    batches = read_table("""
+        SELECT b.id, b.file_name, b.warehouse, b.imported_at,
+               COUNT(t.id) AS transaction_count
+        FROM import_batches b
+        LEFT JOIN inventory_transactions t ON t.batch_id = b.id
+        GROUP BY b.id, b.file_name, b.warehouse, b.imported_at
+        ORDER BY b.imported_at DESC, b.id DESC
+    """)
+
+    if not batches.empty:
+        batch_options = batches["id"].astype(int).tolist()
+
+        def format_batch_option(batch_id):
+            row = batches[batches["id"] == batch_id].iloc[0]
+            imported_at = row["imported_at"]
+            imported_label = imported_at.strftime("%d/%m/%Y %H:%M") if pd.notna(imported_at) else "Không rõ ngày"
+            return (
+                f'ID {batch_id} | {row["file_name"]} | Kho: {row["warehouse"]} '
+                f'| {imported_label} | {int(row["transaction_count"]):,} giao dịch'
+            )
+
+        selected_batch_id = st.selectbox(
+            "Chọn file nhập kho muốn xóa",
+            batch_options,
+            format_func=format_batch_option,
+            key="select_inventory_batch_to_delete",
+        )
+        selected_batch = batches[batches["id"] == selected_batch_id].iloc[0]
+        st.info(
+            f'File đang chọn: {selected_batch["file_name"]} — '
+            f'{int(selected_batch["transaction_count"]):,} giao dịch.'
+        )
+        confirm_single_batch = st.checkbox(
+            "Tôi xác nhận chỉ xóa dữ liệu thuộc file đã chọn ở trên.",
+            key="confirm_single_inventory_batch_delete",
+        )
+        if st.button(
+            "🗑️ XÓA FILE ĐÃ CHỌN",
+            type="primary",
+            disabled=not confirm_single_batch,
+            key="delete_selected_inventory_batch",
+        ):
+            try:
+                with db() as conn:
+                    conn.execute(
+                        "DELETE FROM inventory_transactions WHERE batch_id=?",
+                        (int(selected_batch_id),),
+                    )
+                    conn.execute(
+                        "DELETE FROM import_batches WHERE id=?",
+                        (int(selected_batch_id),),
+                    )
+                    conn.commit()
+                _read_table_cached.clear()
+                st.success(f'Đã xóa file "{selected_batch["file_name"]}" và dữ liệu giao dịch thuộc file này.')
+                st.rerun()
+            except Exception as exc:
+                st.error("Không thể xóa file đã chọn. Giao dịch đã được hoàn tác nếu phát sinh lỗi.")
+                st.caption(f"Chi tiết lỗi: {type(exc).__name__}: {exc}")
+    else:
+        st.info("Chưa có lịch sử file nhập kho để lựa chọn.")
+
+    st.divider()
+    st.markdown("#### 2. Xóa toàn bộ dữ liệu nhập – xuất – tồn")
     st.write(
-        "Chức năng này chỉ tác động đến hai bảng `inventory_transactions` "
-        "và `import_batches`. Dữ liệu lịch xe, điểm lấy/giao, nhân viên, "
-        "ca làm và cấu trúc bảng sẽ được giữ nguyên."
+        "Thao tác này xóa toàn bộ dữ liệu trong hai bảng `inventory_transactions` "
+        "và `import_batches`. Lịch xe, điểm lấy/giao, nhân viên và ca làm được giữ nguyên."
     )
-    st.caption("Khuyến nghị: tải bản sao lưu Excel trước khi thực hiện nếu còn cần đối chiếu.")
+    st.caption("Khuyến nghị: tải bản sao lưu Excel trước khi xóa nếu còn cần đối chiếu.")
 
     confirm_delete_inventory = st.checkbox(
         "Tôi hiểu thao tác này sẽ xóa vĩnh viễn toàn bộ dữ liệu nhập – xuất kho.",
         key="confirm_delete_inventory_data",
     )
     typed_confirmation = st.text_input(
-        'Nhập chính xác cụm từ "XOA DU LIEU" để mở khóa nút xóa',
+        'Nhập chính xác cụm từ "XOA DU LIEU" để mở khóa nút xóa toàn bộ',
         key="typed_delete_inventory_confirmation",
         placeholder="XOA DU LIEU",
     )
@@ -714,8 +777,6 @@ if page == "Quản lý dữ liệu":
                 conn.execute("DELETE FROM import_batches")
                 conn.commit()
             _read_table_cached.clear()
-            st.session_state["confirm_delete_inventory_data"] = False
-            st.session_state["typed_delete_inventory_confirmation"] = ""
             st.success("Đã xóa toàn bộ dữ liệu giao dịch nhập – xuất và lịch sử nhập file.")
             st.rerun()
         except Exception as exc:
