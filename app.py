@@ -1302,6 +1302,37 @@ elif page == "Tổng quan":
     active_staff = len(staff)
     completion_rate = (completed_trips / total_trips * 100) if total_trips else 0.0
 
+    # Inventory KPIs: use persisted Supabase transactions and the scan date from the source Excel row.
+    inventory_rows = read_table(
+        "SELECT transaction_type, packages, weight, row_data, imported_at FROM inventory_transactions"
+    )
+    if not inventory_rows.empty:
+        def dashboard_scan_date(row):
+            try:
+                payload = json.loads(row["row_data"] or "{}")
+                raw_date = payload.get("Thời gian quét") or payload.get("Ngày") or payload.get("日期")
+                parsed = pd.to_datetime(raw_date, errors="coerce")
+                if pd.notna(parsed):
+                    return parsed.date().isoformat()
+            except Exception:
+                pass
+            return str(row["imported_at"])[:10]
+
+        inventory_rows["report_date"] = inventory_rows.apply(dashboard_scan_date, axis=1)
+        inventory_period = inventory_rows[
+            (inventory_rows["report_date"] >= overview_from.isoformat())
+            & (inventory_rows["report_date"] <= overview_to.isoformat())
+        ].copy()
+    else:
+        inventory_period = pd.DataFrame(columns=["transaction_type", "packages", "weight", "report_date"])
+
+    inbound_rows = inventory_period[inventory_period["transaction_type"] == "Nhập"]
+    outbound_rows = inventory_period[inventory_period["transaction_type"] == "Xuất"]
+    inbound_packages = pd.to_numeric(inbound_rows.get("packages", pd.Series(dtype=float)), errors="coerce").fillna(0).sum()
+    outbound_packages = pd.to_numeric(outbound_rows.get("packages", pd.Series(dtype=float)), errors="coerce").fillna(0).sum()
+    inbound_weight = pd.to_numeric(inbound_rows.get("weight", pd.Series(dtype=float)), errors="coerce").fillna(0).sum()
+    outbound_weight = pd.to_numeric(outbound_rows.get("weight", pd.Series(dtype=float)), errors="coerce").fillna(0).sum()
+
     kpis = [
         ("🚚", "TỔNG SỐ CHUYẾN XE", f"{total_trips:,}", "Trong khoảng thời gian đã chọn", "#e7f1ff", "#1768d2"),
         ("⚖️", "TỔNG KHỐI LƯỢNG", f"{total_weight:,.0f} kg", "Theo dữ liệu lịch xe đã lưu", "#e5f8ef", "#079b70"),
@@ -1349,11 +1380,57 @@ elif page == "Tổng quan":
     else:
         st.info("Chưa có dữ liệu chuyến xe trong khoảng thời gian đã chọn.")
 
+    st.markdown("#### 📦 Luồng hàng nhập – xuất kho")
+    inv1, inv2, inv3, inv4 = st.columns(4, gap="small")
+    inv1.metric("Kiện nhập", f"{inbound_packages:,.0f}")
+    inv2.metric("Kiện xuất", f"{outbound_packages:,.0f}")
+    inv3.metric("Khối lượng nhập", f"{inbound_weight:,.1f} kg")
+    inv4.metric("Khối lượng xuất", f"{outbound_weight:,.1f} kg")
+
+    st.markdown("#### 📈 Biểu đồ điều hành")
+    chart_col, status_col = st.columns([1.7, 1], gap="medium")
+    with chart_col:
+        if not period_trips.empty:
+            daily_trips = period_trips.copy()
+            daily_trips["trip_date"] = pd.to_datetime(daily_trips["trip_date"], errors="coerce")
+            daily_trips = daily_trips.dropna(subset=["trip_date"]).groupby(
+                daily_trips["trip_date"].dt.strftime("%d/%m"), sort=True
+            ).size().rename("Số chuyến").to_frame()
+            st.caption("Số chuyến xe theo ngày trong khoảng thời gian đã chọn")
+            st.bar_chart(daily_trips, use_container_width=True)
+        else:
+            st.info("Chưa có dữ liệu để vẽ biểu đồ chuyến xe.")
+    with status_col:
+        st.caption("Cơ cấu trạng thái chuyến xe")
+        if not period_trips.empty and "status" in period_trips:
+            status_chart = period_trips["status"].fillna("Chưa cập nhật").value_counts().rename("Số chuyến")
+            st.bar_chart(status_chart, use_container_width=True)
+        else:
+            st.info("Chưa có trạng thái chuyến xe.")
+
+    st.markdown("#### 🚚 Lịch xe sắp tới")
+    upcoming_trips = trips[
+        (trips["trip_date"] >= date.today().isoformat())
+    ].sort_values(["trip_date", "departure_time"]).head(8) if not trips.empty else trips
+    if not upcoming_trips.empty:
+        upcoming_view = upcoming_trips[[
+            col for col in ["trip_date", "departure_time", "vehicle_plate", "driver_name", "route", "status"]
+            if col in upcoming_trips.columns
+        ]].copy()
+        upcoming_view = upcoming_view.rename(columns={
+            "trip_date": "Ngày chạy", "departure_time": "Giờ xuất",
+            "vehicle_plate": "Biển số xe", "driver_name": "Tài xế",
+            "route": "Tuyến đường", "status": "Trạng thái"
+        })
+        st.dataframe(upcoming_view, use_container_width=True, hide_index=True)
+    else:
+        st.info("Chưa có chuyến xe được lên lịch.")
+
     st.markdown(
         '<div style="margin-top:15px;padding:10px 13px;border-radius:12px;'
         'background:#f5edff;border:1px solid #eadcfb;color:#72558f;font-size:11px">'
-        'ℹ️ Số liệu được tổng hợp trực tiếp từ dữ liệu lịch xe và danh sách nhân viên đã lưu. '
-        'Để xem hoặc chỉnh sửa từng chuyến xe, vui lòng mở phân hệ <b>Lịch Xe</b>.</div>',
+        'ℹ️ Dashboard sử dụng dữ liệu lịch xe, nhân viên và giao dịch kho đã lưu trên Supabase. '
+        'Các số liệu nhập – xuất được tính theo ngày quét trong file Excel; mở các phân hệ tương ứng để tra cứu và cập nhật.</div>',
         unsafe_allow_html=True,
     )
 
