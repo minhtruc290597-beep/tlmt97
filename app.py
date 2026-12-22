@@ -653,16 +653,16 @@ st.markdown(
         from { opacity: 0; transform: translateY(6px); }
         to   { opacity: 1; transform: translateY(0); }
       }
-      :root { --hub-blue:#2563eb; --hub-ink:#12213d; --hub-muted:#64748b; }
+      :root { --hub-blue:#6d28d9; --hub-ink:#2e1065; --hub-muted:#64748b; }
       [data-testid="stAppViewContainer"] {
         background:
-          radial-gradient(circle at 88% 4%, rgba(59,130,246,.10), transparent 26rem),
-          linear-gradient(180deg,#f4f7fd 0%,#f8faff 54%,#f1f5fb 100%);
+          radial-gradient(circle at 88% 4%, rgba(139,92,246,.12), transparent 26rem),
+          linear-gradient(180deg,#f7f2ff 0%,#fff 54%,#f4edff 100%);
       }
       /* Chừa khoảng trống cho thanh công cụ Streamlit phía trên, tránh che/cắt hàng tiêu đề */
       header[data-testid="stHeader"] {
         height: 3.5rem !important;
-        background: rgba(244,247,253,.96) !important;
+        background: rgba(249,245,255,.96) !important;
       }
       [data-testid="stAppViewContainer"] section.main {
         scroll-padding-top: 4.5rem;
@@ -672,7 +672,7 @@ st.markdown(
         padding-top: 4.5rem !important;
         padding-bottom: 3rem;
       }
-      h1 { color:#12213d; letter-spacing:-.035em; font-weight:850; }
+      h1 { color:#2e1065; letter-spacing:-.035em; font-weight:850; }
       [data-testid="stHeadingContainer"] { margin-top:1.0rem; margin-bottom:.65rem; }
       [data-testid="stHeadingContainer"] h1,
       [data-testid="stHeadingContainer"] h2,
@@ -681,34 +681,34 @@ st.markdown(
       [data-testid="stMarkdownContainer"] h2,
       [data-testid="stMarkdownContainer"] h3,
       [data-testid="stMarkdownContainer"] h4 {
-        color:#142b4d !important; letter-spacing:-.018em;
+        color:#32105f !important; letter-spacing:-.018em;
         font-weight:800 !important; line-height:1.3;
       }
       [data-testid="stHeadingContainer"] h2,
       [data-testid="stMarkdownContainer"] h2 {
         padding:11px 15px; margin:12px 0 14px;
-        border-left:5px solid #2563eb; border-radius:0 12px 12px 0;
-        background:linear-gradient(90deg,#e8f1ff 0%,rgba(239,246,255,.68) 72%,transparent 100%);
-        box-shadow:inset 0 -1px 0 rgba(37,99,235,.10); font-size:1.28rem;
+        border-left:5px solid #6d28d9; border-radius:0 12px 12px 0;
+        background:linear-gradient(90deg,#f1e8ff 0%,rgba(250,245,255,.78) 72%,transparent 100%);
+        box-shadow:inset 0 -1px 0 rgba(109,40,217,.10); font-size:1.28rem;
       }
       [data-testid="stHeadingContainer"] h3,
       [data-testid="stMarkdownContainer"] h3 {
         padding:8px 12px; margin:10px 0 12px;
-        border-left:4px solid #60a5fa; border-radius:0 10px 10px 0;
-        background:linear-gradient(90deg,#f0f6ff 0%,rgba(248,251,255,.65) 78%,transparent 100%);
+        border-left:4px solid #a78bfa; border-radius:0 10px 10px 0;
+        background:linear-gradient(90deg,#f7f0ff 0%,rgba(252,249,255,.75) 78%,transparent 100%);
         font-size:1.12rem;
       }
       [data-testid="stMarkdownContainer"] h4 {
         padding:6px 0 7px; margin:9px 0 10px;
-        border-bottom:1px solid #dbe7f7; color:#1e40af !important; font-size:1rem;
+        border-bottom:1px solid #e9d5ff; color:#6b21a8 !important; font-size:1rem;
       }
       [data-testid="stMarkdownContainer"] strong,
       [data-testid="stMarkdownContainer"] b { color:#172b4d; font-weight:800; }
-      [data-testid="stWidgetLabel"] p { color:#263b59; font-weight:650; }
-      [data-testid="stDataFrame"] thead th { font-weight:800 !important; color:#183b70 !important; }
+      [data-testid="stWidgetLabel"] p { color:#4c1d65; font-weight:650; }
+      [data-testid="stDataFrame"] thead th { font-weight:800 !important; color:#5b21b6 !important; }
       [data-testid="stCaptionContainer"] { color:#64748b; }
       section[data-testid="stSidebar"] {
-        background: linear-gradient(180deg,#101a2d 0%,#142746 58%,#10203a 100%);
+        background: linear-gradient(180deg,#351064 0%,#4c1d95 58%,#2e1065 100%);
         border-right: 1px solid rgba(255,255,255,.10);
         box-shadow: 8px 0 28px rgba(15,23,42,.10);
       }
@@ -735,30 +735,30 @@ st.markdown(
       section[data-testid="stSidebar"] button[kind="secondary"],
       section[data-testid="stSidebar"] [data-testid="stBaseButton-secondary"] {
         background:#ffffff !important;
-        color:#17345f !important;
-        -webkit-text-fill-color:#17345f !important;
-        border:1px solid #d8e5f7 !important;
+        color:#4c1d95 !important;
+        -webkit-text-fill-color:#4c1d95 !important;
+        border:1px solid #e9d5ff !important;
         font-weight:800 !important;
         opacity:1 !important;
       }
       section[data-testid="stSidebar"] div[data-testid="stButton"] > button *,
       section[data-testid="stSidebar"] button[kind="secondary"] *,
       section[data-testid="stSidebar"] [data-testid="stBaseButton-secondary"] * {
-        color:#17345f !important;
-        -webkit-text-fill-color:#17345f !important;
+        color:#4c1d95 !important;
+        -webkit-text-fill-color:#4c1d95 !important;
         opacity:1 !important;
         font-weight:800 !important;
       }
       section[data-testid="stSidebar"] div[data-testid="stButton"] > button:hover,
       section[data-testid="stSidebar"] button[kind="secondary"]:hover,
       section[data-testid="stSidebar"] [data-testid="stBaseButton-secondary"]:hover {
-        background:#e8f1ff !important;
-        border-color:#8db8f5 !important;
+        background:#f3e8ff !important;
+        border-color:#c4b5fd !important;
       }
       section[data-testid="stSidebar"] div[data-testid="stButton"] > button[kind="primary"],
       section[data-testid="stSidebar"] button[kind="primary"],
       section[data-testid="stSidebar"] [data-testid="stBaseButton-primary"] {
-        background:linear-gradient(105deg,#1768d2,#2789ee) !important;
+        background:linear-gradient(105deg,#5b21b6,#9333ea) !important;
         color:#ffffff !important;
         -webkit-text-fill-color:#ffffff !important;
         border:1px solid rgba(255,255,255,.65) !important;
@@ -774,20 +774,20 @@ st.markdown(
 
       div[data-testid="stButton"] button, div[data-testid="stDownloadButton"] button {
         border-radius:14px; min-height:48px; font-weight:700;
-        border:1px solid #dbe6f6; box-shadow:0 5px 16px rgba(15,23,42,.055);
+        border:1px solid #e9d5ff; box-shadow:0 5px 16px rgba(15,23,42,.055);
         transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease;
       }
       div[data-testid="stButton"] button:hover, div[data-testid="stDownloadButton"] button:hover {
-        transform:translateY(-2px); box-shadow:0 10px 22px rgba(37,99,235,.14); border-color:#7aa8f8;
+        transform:translateY(-2px); box-shadow:0 10px 22px rgba(37,99,235,.14); border-color:#a78bfa;
       }
       [data-testid="stMetric"], [data-testid="stDataFrame"], [data-testid="stTable"] {
         border-radius:16px; overflow:hidden;
       }
       [data-testid="stMetric"] {
-        background:linear-gradient(145deg,#fff,#f8fbff); border:1px solid #e5edf8;
+        background:linear-gradient(145deg,#fff,#fcfaff); border:1px solid #ede9fe;
         padding:15px 17px; box-shadow:0 6px 20px rgba(15,23,42,.045);
       }
-      [data-testid="stExpander"] { border:1px solid #e4ebf5; border-radius:15px; background:rgba(255,255,255,.78); }
+      [data-testid="stExpander"] { border:1px solid #eee7fb; border-radius:15px; background:rgba(255,255,255,.78); }
       div[data-testid="stAlert"] { border-radius:14px; }
       @media (max-width: 700px) {
         .block-container { padding: .8rem .8rem 2rem; }
@@ -815,10 +815,12 @@ page = st.session_state.get("main_navigation", "Tổng quan")
 with st.sidebar:
     st.markdown(
         """
-        <div style="text-align:center;padding:16px 8px 18px;">
-          <div style="font-size:42px;line-height:1.2">🚛</div>
-          <div style="font-size:21px;font-weight:850;letter-spacing:.04em;color:#fff">TLMT97</div>
-          <div style="font-size:12px;line-height:1.5;color:#c7d8f3">Quản Lý & Phân Tích<br/>Dữ Liệu Kho</div>
+        <div style="text-align:center;padding:17px 8px 18px;">
+          <div style="font-size:43px;line-height:1;font-weight:1000;font-style:italic;letter-spacing:-4px;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.18)">ZTO</div>
+          <div style="font-size:11px;font-weight:850;letter-spacing:.04em;color:#f3e8ff;margin-top:2px">ZTO FREIGHT VIỆT NAM</div>
+          <div style="height:1px;background:rgba(255,255,255,.24);margin:13px 8px 11px"></div>
+          <div style="font-size:21px;font-weight:900;letter-spacing:.04em;color:#fff">TLMT97</div>
+          <div style="font-size:11px;line-height:1.5;color:#e9d5ff">HỆ THỐNG QUẢN LÝ KHO<br/> & ĐIỀU PHỐI VẬN TẢI</div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -1133,44 +1135,51 @@ elif page == "Tổng quan":
         <style>
           .tlmt-topbar {{
             display:flex;align-items:center;justify-content:space-between;gap:14px;
-            flex-wrap:wrap;padding:12px 17px;margin:0 0 12px;border:1px solid #e2ebf8;
-            border-radius:17px;background:rgba(255,255,255,.92);
-            box-shadow:0 5px 18px rgba(31,70,120,.045)
+            flex-wrap:wrap;padding:12px 17px;margin:0 0 12px;border:1px solid #eadcfb;
+            border-radius:17px;background:rgba(255,255,255,.94);
+            box-shadow:0 5px 18px rgba(91,33,182,.07)
           }}
-          .tlmt-brand {{display:flex;align-items:center;gap:11px;min-width:220px}}
-          .tlmt-brand-icon {{
-            width:43px;height:43px;display:flex;align-items:center;justify-content:center;
-            border-radius:13px;background:#e8f2ff;color:#1768d2;font-size:25px
+          .tlmt-brand {{display:flex;align-items:center;gap:12px;min-width:240px}}
+          .tlmt-zto-mark {{
+            min-width:58px;height:43px;display:flex;align-items:center;justify-content:center;
+            border-radius:12px;background:linear-gradient(135deg,#4c1d95,#7e22ce);
+            color:#fff;font-size:27px;font-weight:1000;font-style:italic;letter-spacing:-3px;
+            text-shadow:0 2px 4px rgba(0,0,0,.16)
           }}
-          .tlmt-brand-name {{font-size:21px;font-weight:900;color:#102b55;line-height:1.15}}
-          .tlmt-brand-sub {{font-size:11px;color:#71829b;margin-top:3px}}
+          .tlmt-brand-name {{font-size:21px;font-weight:900;color:#3b0764;line-height:1.15}}
+          .tlmt-brand-sub {{font-size:11px;color:#7e659b;margin-top:3px}}
           .tlmt-top-meta {{display:flex;align-items:center;gap:8px;flex-wrap:wrap}}
           .tlmt-chip {{
             display:flex;align-items:center;gap:7px;padding:8px 11px;border-radius:22px;
-            border:1px solid #e4edf9;background:#f9fbff;color:#31547f;
+            border:1px solid #eadcfb;background:#fcfaff;color:#5b21b6;
             font-size:11px;font-weight:750
           }}
           .tlmt-avatar {{
             width:37px;height:37px;border-radius:50%;display:flex;align-items:center;
-            justify-content:center;background:#1676df;color:white;font-weight:850;font-size:13px
+            justify-content:center;background:linear-gradient(135deg,#5b21b6,#9333ea);
+            color:white;font-weight:850;font-size:13px
           }}
           .tlmt-hero {{
             position:relative;overflow:hidden;display:flex;align-items:center;
             justify-content:space-between;gap:18px;min-height:174px;padding:22px 25px;
-            margin:0 0 19px;border-radius:18px;color:white;
-            background:linear-gradient(112deg,#0876df 0%,#0864ca 48%,#0b4d9e 100%);
-            box-shadow:0 9px 24px rgba(18,105,205,.16)
+            margin:0 0 19px;border-radius:18px;color:#3b0764;
+            background:linear-gradient(112deg,#fff 0%,#f5eaff 48%,#e9d5ff 100%);
+            border:1px solid #e9d5ff;box-shadow:0 9px 24px rgba(91,33,182,.12)
           }}
-          .tlmt-hero-copy {{position:relative;z-index:2;max-width:60%}}
-          .tlmt-hero-title {{font-size:27px;font-weight:900;line-height:1.15;margin-bottom:7px}}
-          .tlmt-hero-sub {{font-size:13px;color:#e5f2ff;margin-bottom:17px}}
+          .tlmt-hero:before {{
+            content:"";position:absolute;inset:0;opacity:.35;pointer-events:none;
+            background:repeating-linear-gradient(135deg,transparent 0 46px,rgba(124,58,237,.08) 47px 49px,transparent 50px 92px)
+          }}
+          .tlmt-hero-copy {{position:relative;z-index:2;max-width:62%}}
+          .tlmt-hero-title {{font-size:27px;font-weight:950;line-height:1.15;margin-bottom:7px;color:#4c1d95}}
+          .tlmt-hero-sub {{font-size:13px;color:#6b438e;margin-bottom:17px}}
           .tlmt-hero-stats {{display:flex;align-items:center;gap:0;flex-wrap:wrap}}
-          .tlmt-hero-stat {{padding:0 17px;border-left:1px solid rgba(255,255,255,.32)}}
+          .tlmt-hero-stat {{padding:0 17px;border-left:1px solid rgba(91,33,182,.22)}}
           .tlmt-hero-stat:first-child {{padding-left:0;border-left:0}}
-          .tlmt-hero-stat b {{display:block;font-size:17px;font-weight:900;line-height:1.25}}
-          .tlmt-hero-stat span {{font-size:10px;color:#d7eaff}}
+          .tlmt-hero-stat b {{display:block;font-size:16px;font-weight:900;line-height:1.25;color:#4c1d95}}
+          .tlmt-hero-stat span {{font-size:10px;color:#80649a}}
           .tlmt-hero-art {{
-            position:absolute;right:0;top:0;width:48%;height:100%;opacity:.98;
+            position:absolute;right:0;top:0;width:49%;height:100%;opacity:.98;
             display:flex;align-items:center;justify-content:flex-end;pointer-events:none
           }}
           .tlmt-hero-art svg {{width:100%;height:100%;max-height:220px}}
@@ -1183,17 +1192,17 @@ elif page == "Tổng quan":
             .tlmt-hero-copy {{max-width:100%;width:100%}}
             .tlmt-hero-title {{font-size:22px;max-width:75%}}
             .tlmt-hero-sub {{max-width:72%;font-size:11px}}
-            .tlmt-hero-art {{width:65%;opacity:.42;right:-8%}}
+            .tlmt-hero-art {{width:65%;opacity:.30;right:-8%}}
             .tlmt-hero-stat {{padding:0 10px}}
-            .tlmt-hero-stat b {{font-size:14px}}
+            .tlmt-hero-stat b {{font-size:13px}}
           }}
         </style>
         <div class="tlmt-topbar">
           <div class="tlmt-brand">
-            <div class="tlmt-brand-icon">🏠</div>
+            <div class="tlmt-zto-mark">ZTO</div>
             <div>
-              <div class="tlmt-brand-name">TLMT97</div>
-              <div class="tlmt-brand-sub">Ứng dụng Quản lý & Phân tích Dữ liệu Kho</div>
+              <div class="tlmt-brand-name">TLMT97 · Trung tâm điều hành</div>
+              <div class="tlmt-brand-sub">ZTO Freight Việt Nam · Quản lý kho & điều phối vận tải</div>
             </div>
           </div>
           <div class="tlmt-top-meta">
@@ -1205,7 +1214,7 @@ elif page == "Tổng quan":
         <div class="tlmt-hero">
           <div class="tlmt-hero-copy">
             <div class="tlmt-hero-title">Chào mừng bạn trở lại!</div>
-            <div class="tlmt-hero-sub">Quản lý kho thông minh – Vận hành hiệu quả – Phát triển bền vững</div>
+            <div class="tlmt-hero-sub">ZTO Freight Việt Nam · Quản lý kho thông minh – Điều phối vận tải hiệu quả</div>
             <div class="tlmt-hero-stats">
               <div class="tlmt-hero-stat"><b>▥ &nbsp;Tổng quan hôm nay</b><span>Trung tâm điều hành TLMT97</span></div>
               <div class="tlmt-hero-stat"><b>{today_trip_count:,} chuyến</b><span>Chuyến xe hôm nay</span></div>
@@ -1216,31 +1225,35 @@ elif page == "Tổng quan":
             <svg viewBox="0 0 620 220" xmlns="http://www.w3.org/2000/svg">
               <defs>
                 <linearGradient id="tlmtTruck" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#b8d8f5"/>
+                  <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d8b4fe"/>
                 </linearGradient>
                 <linearGradient id="tlmtWall" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0" stop-color="#f9fdff"/><stop offset="1" stop-color="#9fc9ee"/>
+                  <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#c4b5fd"/>
                 </linearGradient>
               </defs>
-              <path d="M0 185 Q130 160 250 180 T620 170 V220 H0Z" fill="#0a4d9b" opacity=".35"/>
-              <path d="M285 55 L460 20 L600 45 L600 175 L285 175Z" fill="url(#tlmtWall)" stroke="#d9edff" stroke-width="3"/>
-              <path d="M310 75 L440 48 L440 110 L310 130Z" fill="#6ea8d8" opacity=".8"/>
-              <path d="M460 52 L570 65 L570 108 L460 96Z" fill="#5a94c8"/>
-              <path d="M455 112 L590 112 L590 175 L455 175Z" fill="#173f6b"/>
-              <path d="M470 122 H575 V175 H470Z" fill="#17334f"/>
-              <path d="M0 90 L205 90 L205 173 L0 173Z" fill="#d8eaff" opacity=".2"/>
-              <path d="M15 102 H190 M15 125 H190 M15 148 H190" stroke="#fff" opacity=".25" stroke-width="2"/>
+              <path d="M0 185 Q130 160 250 180 T620 170 V220 H0Z" fill="#7e22ce" opacity=".18"/>
+              <path d="M285 55 L460 20 L600 45 L600 175 L285 175Z" fill="url(#tlmtWall)" stroke="#c4b5fd" stroke-width="3"/>
+              <path d="M310 75 L440 48 L440 110 L310 130Z" fill="#a78bfa" opacity=".8"/>
+              <path d="M460 52 L570 65 L570 108 L460 96Z" fill="#8b5cf6"/>
+              <path d="M455 112 L590 112 L590 175 L455 175Z" fill="#5b21b6"/>
+              <path d="M470 122 H575 V175 H470Z" fill="#3b0764"/>
+              <path d="M0 90 L205 90 L205 173 L0 173Z" fill="#d8b4fe" opacity=".2"/>
+              <path d="M15 102 H190 M15 125 H190 M15 148 H190" stroke="#7e22ce" opacity=".22" stroke-width="2"/>
               <g transform="translate(38 78)">
-                <rect x="0" y="20" width="255" height="82" rx="7" fill="url(#tlmtTruck)" stroke="#e8f5ff" stroke-width="3"/>
-                <path d="M255 44 H310 L350 76 V102 H255Z" fill="#dceeff" stroke="#fff" stroke-width="3"/>
-                <path d="M275 51 H306 L331 76 H275Z" fill="#4d87b9"/>
-                <rect x="12" y="31" width="230" height="58" rx="3" fill="#c8e2f8" opacity=".55"/>
-                <path d="M18 40 H238 M18 55 H238 M18 70 H238" stroke="#91b9dc" stroke-width="2" opacity=".55"/>
-                <circle cx="65" cy="103" r="18" fill="#163553"/><circle cx="65" cy="103" r="8" fill="#d8e7f5"/>
-                <circle cx="260" cy="103" r="18" fill="#163553"/><circle cx="260" cy="103" r="8" fill="#d8e7f5"/>
-                <circle cx="318" cy="103" r="18" fill="#163553"/><circle cx="318" cy="103" r="8" fill="#d8e7f5"/>
+                <rect x="0" y="20" width="255" height="82" rx="7" fill="url(#tlmtTruck)" stroke="#fff" stroke-width="3"/>
+                <path d="M255 44 H310 L350 76 V102 H255Z" fill="#ede9fe" stroke="#fff" stroke-width="3"/>
+                <path d="M275 51 H306 L331 76 H275Z" fill="#7c3aed"/>
+                <rect x="12" y="31" width="230" height="58" rx="3" fill="#c4b5fd" opacity=".35"/>
+                <path d="M18 40 H238 M18 55 H238 M18 70 H238" stroke="#8b5cf6" stroke-width="2" opacity=".38"/>
+                <text x="125" y="66" text-anchor="middle" font-size="25" font-weight="900" font-style="italic" fill="#5b21b6">ZTO</text>
+                <text x="125" y="80" text-anchor="middle" font-size="7" font-weight="800" fill="#5b21b6">FREIGHT VIỆT NAM</text>
+                <circle cx="65" cy="103" r="18" fill="#3b0764"/><circle cx="65" cy="103" r="8" fill="#e9d5ff"/>
+                <circle cx="260" cy="103" r="18" fill="#3b0764"/><circle cx="260" cy="103" r="8" fill="#e9d5ff"/>
+                <circle cx="318" cy="103" r="18" fill="#3b0764"/><circle cx="318" cy="103" r="8" fill="#e9d5ff"/>
                 <path d="M5 101 H350" stroke="#fff" stroke-width="4"/>
               </g>
+              <text x="515" y="91" text-anchor="middle" font-size="21" font-weight="900" font-style="italic" fill="#5b21b6">ZTO</text>
+              <text x="515" y="105" text-anchor="middle" font-size="8" font-weight="800" fill="#5b21b6">FREIGHT VIỆT NAM</text>
             </svg>
           </div>
         </div>
@@ -1257,7 +1270,7 @@ elif page == "Tổng quan":
         )
     with hint_col:
         st.markdown(
-            '<div style="margin-top:27px;color:#71829b;font-size:12px">'
+            '<div style="margin-top:27px;color:#806b96;font-size:12px">'
             'Chọn khoảng thời gian để cập nhật các chỉ số vận hành bên dưới.</div>',
             unsafe_allow_html=True,
         )
@@ -1299,14 +1312,14 @@ elif page == "Tổng quan":
     for idx, (symbol, label, value, note, tint, accent) in enumerate(kpis):
         with kpi_cols[idx]:
             st.markdown(
-                f'<div style="min-height:112px;padding:13px 14px;border:1px solid #e0e9f5;'
-                f'border-radius:15px;background:linear-gradient(145deg,#fff,#f8fbff);'
+                f'<div style="min-height:112px;padding:13px 14px;border:1px solid #eadcfb;'
+                f'border-radius:15px;background:linear-gradient(145deg,#fff,#fcfaff);'
                 f'box-shadow:0 4px 14px rgba(31,70,120,.055)">'
                 f'<div style="display:flex;align-items:center;gap:8px">'
                 f'<span style="width:32px;height:32px;display:flex;align-items:center;justify-content:center;'
                 f'border-radius:10px;background:{tint};font-size:18px">{symbol}</span>'
-                f'<span style="font-size:10px;letter-spacing:.045em;font-weight:850;color:#63758f">{label}</span></div>'
-                f'<div style="font-size:25px;line-height:1.15;font-weight:900;color:#132e58;margin:9px 0 3px">{value}</div>'
+                f'<span style="font-size:10px;letter-spacing:.045em;font-weight:850;color:#806b96">{label}</span></div>'
+                f'<div style="font-size:25px;line-height:1.15;font-weight:900;color:#3b0764;margin:9px 0 3px">{value}</div>'
                 f'<div style="font-size:10px;color:{accent};font-weight:650">{note}</div>'
                 f'</div>',
                 unsafe_allow_html=True,
@@ -1315,8 +1328,8 @@ elif page == "Tổng quan":
     st.markdown(
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;'
         'flex-wrap:wrap;margin:18px 0 9px">'
-        '<div style="font-size:16px;font-weight:850;color:#17345f">📌 Tình hình chuyến xe</div>'
-        f'<div style="font-size:11px;color:#71829b">Kỳ báo cáo: {overview_label}</div></div>',
+        '<div style="font-size:16px;font-weight:850;color:#4c1d95">📌 Tình hình chuyến xe</div>'
+        f'<div style="font-size:11px;color:#806b96">Kỳ báo cáo: {overview_label}</div></div>',
         unsafe_allow_html=True,
     )
 
@@ -1326,10 +1339,10 @@ elif page == "Tổng quan":
         for idx, (status_name, status_count) in enumerate(status_counts.items()):
             with status_cols[idx % len(status_cols)]:
                 st.markdown(
-                    f'<div style="padding:10px 13px;border-radius:12px;border:1px solid #e3ebf6;'
+                    f'<div style="padding:10px 13px;border-radius:12px;border:1px solid #eadcfb;'
                     f'background:#fff;display:flex;align-items:center;justify-content:space-between;gap:8px">'
-                    f'<span style="font-size:12px;color:#536783;font-weight:700">{status_name}</span>'
-                    f'<span style="font-size:18px;color:#174b91;font-weight:900">{int(status_count)}</span>'
+                    f'<span style="font-size:12px;color:#72558f;font-weight:700">{status_name}</span>'
+                    f'<span style="font-size:18px;color:#6b21a8;font-weight:900">{int(status_count)}</span>'
                     f'</div>',
                     unsafe_allow_html=True,
                 )
@@ -1338,7 +1351,7 @@ elif page == "Tổng quan":
 
     st.markdown(
         '<div style="margin-top:15px;padding:10px 13px;border-radius:12px;'
-        'background:#edf5ff;border:1px solid #dce9fa;color:#526b8d;font-size:11px">'
+        'background:#f5edff;border:1px solid #eadcfb;color:#72558f;font-size:11px">'
         'ℹ️ Số liệu được tổng hợp trực tiếp từ dữ liệu lịch xe và danh sách nhân viên đã lưu. '
         'Để xem hoặc chỉnh sửa từng chuyến xe, vui lòng mở phân hệ <b>Lịch Xe</b>.</div>',
         unsafe_allow_html=True,
