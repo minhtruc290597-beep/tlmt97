@@ -1122,7 +1122,7 @@ elif page == "Tổng quan":
 
     # Header + welcome banner: visual refresh only; all operational data remains sourced from saved records.
     now_label = datetime.now().strftime("%H:%M:%S")
-    today_label = datetime.now().strftime("%A, %d/%m/%Y")
+    weekday_vi = ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ Nhật"][date.today().weekday()]\n    today_label = f"{weekday_vi}, {date.today().strftime('%d/%m/%Y')}"
     today_trips = trips[trips["trip_date"] == date.today().isoformat()] if not trips.empty else trips
     today_trip_count = len(today_trips)
     today_completed = int((today_trips["status"] == "Đã hoàn thành").sum()) if not today_trips.empty and "status" in today_trips else 0
