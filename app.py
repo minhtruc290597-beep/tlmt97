@@ -812,6 +812,37 @@ def go_to_page(target):
     st.session_state["main_navigation"] = target
 
 page = st.session_state.get("main_navigation", "Tổng quan")
+
+# Shared enterprise header for every operational module (dashboard has its own hero header).
+if page != "Tổng quan":
+    current_time_label = datetime.now().strftime("%H:%M:%S")
+    current_date_label = date.today().strftime("%d/%m/%Y")
+    st.markdown(
+        f"""
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;
+                    flex-wrap:wrap;padding:12px 16px;margin:0 0 18px;
+                    border:1px solid #e9d5ff;border-radius:16px;background:#fff;
+                    box-shadow:0 4px 16px rgba(76,29,149,.06)">
+          <div style="display:flex;align-items:center;gap:11px">
+            <div style="width:44px;height:38px;display:flex;align-items:center;justify-content:center;
+                        border-radius:10px;background:linear-gradient(135deg,#4c1d95,#9333ea);
+                        color:#fff;font-size:21px;font-weight:950;font-style:italic">ZTO</div>
+            <div>
+              <div style="font-size:17px;font-weight:900;color:#3b0764;line-height:1.2">TLMT97 · {page}</div>
+              <div style="font-size:11px;color:#806b96;margin-top:3px">Trung tâm quản lý kho & điều phối vận tải</div>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <span style="padding:7px 10px;border:1px solid #eadcfb;border-radius:20px;
+                         background:#fcfaff;color:#5b21b6;font-size:11px;font-weight:750">◷ {current_time_label}</span>
+            <span style="padding:7px 10px;border:1px solid #eadcfb;border-radius:20px;
+                         background:#fcfaff;color:#5b21b6;font-size:11px;font-weight:750">▦ {current_date_label}</span>
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
 with st.sidebar:
     st.markdown(
         """
