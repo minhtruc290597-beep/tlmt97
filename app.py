@@ -1120,20 +1120,128 @@ elif page == "Tổng quan":
     trips = read_table("SELECT * FROM trips ORDER BY trip_date DESC, departure_time")
     staff = read_table("SELECT * FROM staff WHERE active=1 ORDER BY full_name")
 
+    # Header + welcome banner: visual refresh only; all operational data remains sourced from saved records.
+    now_label = datetime.now().strftime("%H:%M:%S")
+    today_label = datetime.now().strftime("%A, %d/%m/%Y")
+    today_trips = trips[trips["trip_date"] == date.today().isoformat()] if not trips.empty else trips
+    today_trip_count = len(today_trips)
+    today_completed = int((today_trips["status"] == "Đã hoàn thành").sum()) if not today_trips.empty and "status" in today_trips else 0
+
     st.markdown(
-        """
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;
-        flex-wrap:wrap;margin:0 0 12px;padding:4px 0 12px;border-bottom:1px solid #dce7f5">
-          <div style="display:flex;align-items:center;gap:12px">
-            <div style="width:42px;height:42px;border-radius:13px;background:#e5f0ff;
-            display:flex;align-items:center;justify-content:center;font-size:24px">🏢</div>
+        f"""
+        <style>
+          .tlmt-topbar {{
+            display:flex;align-items:center;justify-content:space-between;gap:14px;
+            flex-wrap:wrap;padding:12px 17px;margin:0 0 12px;border:1px solid #e2ebf8;
+            border-radius:17px;background:rgba(255,255,255,.92);
+            box-shadow:0 5px 18px rgba(31,70,120,.045)
+          }}
+          .tlmt-brand {{display:flex;align-items:center;gap:11px;min-width:220px}}
+          .tlmt-brand-icon {{
+            width:43px;height:43px;display:flex;align-items:center;justify-content:center;
+            border-radius:13px;background:#e8f2ff;color:#1768d2;font-size:25px
+          }}
+          .tlmt-brand-name {{font-size:21px;font-weight:900;color:#102b55;line-height:1.15}}
+          .tlmt-brand-sub {{font-size:11px;color:#71829b;margin-top:3px}}
+          .tlmt-top-meta {{display:flex;align-items:center;gap:8px;flex-wrap:wrap}}
+          .tlmt-chip {{
+            display:flex;align-items:center;gap:7px;padding:8px 11px;border-radius:22px;
+            border:1px solid #e4edf9;background:#f9fbff;color:#31547f;
+            font-size:11px;font-weight:750
+          }}
+          .tlmt-avatar {{
+            width:37px;height:37px;border-radius:50%;display:flex;align-items:center;
+            justify-content:center;background:#1676df;color:white;font-weight:850;font-size:13px
+          }}
+          .tlmt-hero {{
+            position:relative;overflow:hidden;display:flex;align-items:center;
+            justify-content:space-between;gap:18px;min-height:174px;padding:22px 25px;
+            margin:0 0 19px;border-radius:18px;color:white;
+            background:linear-gradient(112deg,#0876df 0%,#0864ca 48%,#0b4d9e 100%);
+            box-shadow:0 9px 24px rgba(18,105,205,.16)
+          }}
+          .tlmt-hero-copy {{position:relative;z-index:2;max-width:60%}}
+          .tlmt-hero-title {{font-size:27px;font-weight:900;line-height:1.15;margin-bottom:7px}}
+          .tlmt-hero-sub {{font-size:13px;color:#e5f2ff;margin-bottom:17px}}
+          .tlmt-hero-stats {{display:flex;align-items:center;gap:0;flex-wrap:wrap}}
+          .tlmt-hero-stat {{padding:0 17px;border-left:1px solid rgba(255,255,255,.32)}}
+          .tlmt-hero-stat:first-child {{padding-left:0;border-left:0}}
+          .tlmt-hero-stat b {{display:block;font-size:17px;font-weight:900;line-height:1.25}}
+          .tlmt-hero-stat span {{font-size:10px;color:#d7eaff}}
+          .tlmt-hero-art {{
+            position:absolute;right:0;top:0;width:48%;height:100%;opacity:.98;
+            display:flex;align-items:center;justify-content:flex-end;pointer-events:none
+          }}
+          .tlmt-hero-art svg {{width:100%;height:100%;max-height:220px}}
+          @media(max-width:760px) {{
+            .tlmt-topbar {{padding:10px 12px}}
+            .tlmt-brand-name {{font-size:18px}}
+            .tlmt-top-meta {{width:100%}}
+            .tlmt-chip {{font-size:10px;padding:7px 9px}}
+            .tlmt-hero {{min-height:190px;padding:19px 17px;align-items:flex-start}}
+            .tlmt-hero-copy {{max-width:100%;width:100%}}
+            .tlmt-hero-title {{font-size:22px;max-width:75%}}
+            .tlmt-hero-sub {{max-width:72%;font-size:11px}}
+            .tlmt-hero-art {{width:65%;opacity:.42;right:-8%}}
+            .tlmt-hero-stat {{padding:0 10px}}
+            .tlmt-hero-stat b {{font-size:14px}}
+          }}
+        </style>
+        <div class="tlmt-topbar">
+          <div class="tlmt-brand">
+            <div class="tlmt-brand-icon">🏠</div>
             <div>
-              <div style="font-size:23px;font-weight:900;color:#102b55;line-height:1.2">TLMT97 · Tổng quan</div>
-              <div style="font-size:12px;color:#71829b;margin-top:3px">Trung tâm điều hành kho & vận tải</div>
+              <div class="tlmt-brand-name">TLMT97</div>
+              <div class="tlmt-brand-sub">Ứng dụng Quản lý & Phân tích Dữ liệu Kho</div>
             </div>
           </div>
-          <div style="font-size:12px;font-weight:750;color:#28538e;background:#edf4ff;
-          border:1px solid #d8e7fb;border-radius:20px;padding:8px 13px">📅 BẢNG ĐIỀU HÀNH</div>
+          <div class="tlmt-top-meta">
+            <div class="tlmt-chip">◷ &nbsp;{now_label}</div>
+            <div class="tlmt-chip">▦ &nbsp;{today_label}</div>
+            <div class="tlmt-avatar">TT</div>
+          </div>
+        </div>
+        <div class="tlmt-hero">
+          <div class="tlmt-hero-copy">
+            <div class="tlmt-hero-title">Chào mừng bạn trở lại!</div>
+            <div class="tlmt-hero-sub">Quản lý kho thông minh – Vận hành hiệu quả – Phát triển bền vững</div>
+            <div class="tlmt-hero-stats">
+              <div class="tlmt-hero-stat"><b>▥ &nbsp;Tổng quan hôm nay</b><span>Trung tâm điều hành TLMT97</span></div>
+              <div class="tlmt-hero-stat"><b>{today_trip_count:,} chuyến</b><span>Chuyến xe hôm nay</span></div>
+              <div class="tlmt-hero-stat"><b>{today_completed:,} chuyến</b><span>Đã hoàn thành</span></div>
+            </div>
+          </div>
+          <div class="tlmt-hero-art" aria-hidden="true">
+            <svg viewBox="0 0 620 220" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="tlmtTruck" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#b8d8f5"/>
+                </linearGradient>
+                <linearGradient id="tlmtWall" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#f9fdff"/><stop offset="1" stop-color="#9fc9ee"/>
+                </linearGradient>
+              </defs>
+              <path d="M0 185 Q130 160 250 180 T620 170 V220 H0Z" fill="#0a4d9b" opacity=".35"/>
+              <path d="M285 55 L460 20 L600 45 L600 175 L285 175Z" fill="url(#tlmtWall)" stroke="#d9edff" stroke-width="3"/>
+              <path d="M310 75 L440 48 L440 110 L310 130Z" fill="#6ea8d8" opacity=".8"/>
+              <path d="M460 52 L570 65 L570 108 L460 96Z" fill="#5a94c8"/>
+              <path d="M455 112 L590 112 L590 175 L455 175Z" fill="#173f6b"/>
+              <path d="M470 122 H575 V175 H470Z" fill="#17334f"/>
+              <path d="M0 90 L205 90 L205 173 L0 173Z" fill="#d8eaff" opacity=".2"/>
+              <path d="M15 102 H190 M15 125 H190 M15 148 H190" stroke="#fff" opacity=".25" stroke-width="2"/>
+              <g transform="translate(38 78)">
+                <rect x="0" y="20" width="255" height="82" rx="7" fill="url(#tlmtTruck)" stroke="#e8f5ff" stroke-width="3"/>
+                <path d="M255 44 H310 L350 76 V102 H255Z" fill="#dceeff" stroke="#fff" stroke-width="3"/>
+                <path d="M275 51 H306 L331 76 H275Z" fill="#4d87b9"/>
+                <rect x="12" y="31" width="230" height="58" rx="3" fill="#c8e2f8" opacity=".55"/>
+                <path d="M18 40 H238 M18 55 H238 M18 70 H238" stroke="#91b9dc" stroke-width="2" opacity=".55"/>
+                <circle cx="65" cy="103" r="18" fill="#163553"/><circle cx="65" cy="103" r="8" fill="#d8e7f5"/>
+                <circle cx="260" cy="103" r="18" fill="#163553"/><circle cx="260" cy="103" r="8" fill="#d8e7f5"/>
+                <circle cx="318" cy="103" r="18" fill="#163553"/><circle cx="318" cy="103" r="8" fill="#d8e7f5"/>
+                <path d="M5 101 H350" stroke="#fff" stroke-width="4"/>
+              </g>
+            </svg>
+          </div>
         </div>
         """,
         unsafe_allow_html=True,
