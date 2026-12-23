@@ -2301,12 +2301,12 @@ elif page == "Báo cáo":
                 # Tổng hợp theo ngày và tháng dựa trên ngày quét trong file Excel.
                 def summarize_inventory_period(frame, period_col):
                     grouped = frame.groupby([period_col, "transaction_type"], dropna=False).agg(
-                        So_giao_dich=("id", "count"),
+                        Tong_ma_van_don=("waybill", "nunique"),
                         Tong_kien=("packages", "sum"),
                         Tong_kg=("weight", "sum"),
                     ).reset_index()
                     wide = grouped.pivot(index=period_col, columns="transaction_type",
-                                         values=["So_giao_dich", "Tong_kien", "Tong_kg"])
+                                         values=["Tong_ma_van_don", "Tong_kien", "Tong_kg"])
                     wide.columns = [f"{kind} {txn}" for kind, txn in wide.columns]
                     wide = wide.fillna(0).reset_index().sort_values(period_col)
                     return wide
