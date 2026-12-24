@@ -2166,36 +2166,142 @@ elif page == "Nhân viên & ca làm":
             f"Thời gian: {shift_from.strftime('%d/%m/%Y')} – {shift_to.strftime('%d/%m/%Y')}. "
             "Ngày đi làm tính theo ngày có đủ giờ vào và giờ ra; tăng ca tính phần giờ ra thực tế muộn hơn giờ kết thúc ca."
         )
-        st.dataframe(day_shifts[["id", "work_date", "full_name", "role", "shift_name", "start_time", "end_time", "check_in", "check_out", "status"]],
-                     use_container_width=True, hide_index=True)
-        if not day_shifts.empty:
-            shift_id = st.selectbox("Chọn lịch cần cập nhật chấm công", day_shifts["id"].tolist(), key="attendance_shift")
-            selected = day_shifts[day_shifts["id"] == shift_id].iloc[0]
-            a, b = st.columns(2)
+        # Bảng lịch chấm công: thao tác từng dòng được gom trong menu 3 chấm.
+        table_cols = st.columns([0.42, 1.0, 1.45, 1.05, 0.9, 0.78, 0.78, 0.78, 0.78, 1.05, 0.28])
+        headers = ["ID", "Ngày làm", "Nhân viên", "Chức vụ", "Ca", "Bắt đầu", "Kết thúc", "Giờ vào", "Giờ ra", "Trạng thái", ""]
+        for col, label in zip(table_cols, headers):
+            col.markdown(f"**{label}**")
+        st.divider()
 
-            def safe_attendance_time(value, default_time):
-                if value is None or pd.isna(value) or str(value).strip() in ("", "None", "nan", "NaT"):
-                    return default_time
-                try:
-                    return time.fromisoformat(str(value).strip())
-                except (ValueError, TypeError):
-                    return default_time
+        def safe_attendance_time(value, default_time):
+            if value is None or pd.isna(value) or str(value).strip() in ("", "None", "nan", "NaT"):
+                return default_time
+            try:
+                return time.fromisoformat(str(value).strip())
+            except (ValueError, TypeError):
+                return default_time
 
-            checkin = a.time_input(
-                "Giờ vào thực tế",
-                value=safe_attendance_time(selected["check_in"], time(8, 0)),
-                key=f"attendance_checkin_{shift_id}",
-            )
-            checkout = b.time_input(
-                "Giờ ra thực tế",
-                value=safe_attendance_time(selected["check_out"], time(17, 0)),
-                key=f"attendance_checkout_{shift_id}",
-            )
-            if st.button("Lưu chấm công"):
-                execute("UPDATE shifts SET check_in=?, check_out=?, status=? WHERE id=?",
-                        (checkin.strftime("%H:%M"), checkout.strftime("%H:%M"), "Đã chấm công", int(shift_id)))
-                st.success("Đã lưu giờ vào/ra.")
+        for _, row in day_shifts.iterrows():
+            cells = st.columns([0.42, 1.0, 1.45, 1.05, 0.9, 0.78, 0.78, 0.78, 0.78, 1.05, 0.28])
+            values = [
+                int(row["id"]), str(row["work_date"]), str(row["full_name"]), str(row["role"]),
+                str(row["shift_name"]), str(row["start_time"]), str(row["end_time"]),
+                str(row["check_in"]) if pd.notna(row["check_in"]) and str(row["check_in"]).strip() else "—",
+                str(row["check_out"]) if pd.notna(row["check_out"]) and str(row["check_out"]).strip() else "—",
+                str(row["status"]),
+            ]
+            for col, value in zip(cells, values):
+                col.caption(str(value))
+            with cells[-1].popover("⋮", help=f"Thao tác lịch #{int(row['id'])}"):
+                st.caption(f"#{int(row['id'])} · {row['full_name']} · {row['work_date']}")
+                if st.button("✏️ Chỉnh sửa", key=f"attendance_edit_{int(row['id'])}", use_container_width=True):
+                    st.session_state["attendance_edit_row"] = int(row["id"])
+                    st.session_state.pop("attendance_delete_row", None)
+                    st.rerun()
+                if st.button("🗑️ Xóa", key=f"attendance_delete_{int(row['id'])}", use_container_width=True):
+                    st.session_state["attendance_delete_row"] = int(row["id"])
+                    st.session_state.pop("attendance_edit_row", None)
+                    st.rerun()
+
+        edit_id = st.session_state.get("attendance_edit_row")
+        delete_id = st.session_state.get("attendance_delete_row")
+
+        if delete_id is not None and delete_id in day_shifts["id"].astype(int).tolist():
+            delete_row = day_shifts[day_shifts["id"].astype(int) == int(delete_id)].iloc[0]
+            st.warning(f"Bạn có chắc muốn xóa lịch của {delete_row['full_name']} ngày {delete_row['work_date']} (#{int(delete_id)}) không?")
+            confirm_col, cancel_col = st.columns(2)
+            if confirm_col.button("Xác nhận xóa", key="attendance_confirm_delete", type="primary"):
+                execute("DELETE FROM shifts WHERE id=?", (int(delete_id),))
+                st.session_state.pop("attendance_delete_row", None)
+                st.session_state.pop("attendance_edit_row", None)
+                st.success("Đã xóa lịch chấm công.")
                 st.rerun()
+            if cancel_col.button("Hủy", key="attendance_cancel_delete"):
+                st.session_state.pop("attendance_delete_row", None)
+                st.rerun()
+
+        if edit_id is not None and edit_id in day_shifts["id"].astype(int).tolist():
+            selected = day_shifts[day_shifts["id"].astype(int) == int(edit_id)].iloc[0]
+            st.markdown(f"#### Chỉnh sửa lịch #{int(edit_id)}")
+            with st.form(f"attendance_edit_form_{int(edit_id)}"):
+                edit_cols = st.columns(3)
+                staff_ids = staff["id"].astype(int).tolist()
+                current_staff_id = int(selected["staff_id"])
+                edit_staff_id = edit_cols[0].selectbox(
+                    "Nhân viên", staff_ids,
+                    index=staff_ids.index(current_staff_id) if current_staff_id in staff_ids else 0,
+                    format_func=lambda x: staff.loc[staff.id == x, "full_name"].iloc[0],
+                    key=f"attendance_staff_{int(edit_id)}",
+                )
+                edit_work_date = edit_cols[1].date_input(
+                    "Ngày làm", value=date.fromisoformat(str(selected["work_date"])),
+                    key=f"attendance_date_{int(edit_id)}"
+                )
+                shift_names = list(dict.fromkeys(list(SHIFT_NAMES) + [str(selected["shift_name"])]))
+                edit_shift_name = edit_cols[2].selectbox(
+                    "Ca làm", shift_names, index=shift_names.index(str(selected["shift_name"])),
+                    key=f"attendance_shift_name_{int(edit_id)}",
+                )
+                time_cols = st.columns(4)
+                edit_start = time_cols[0].time_input(
+                    "Giờ bắt đầu", value=safe_attendance_time(selected["start_time"], time(8, 0)),
+                    key=f"attendance_start_{int(edit_id)}",
+                )
+                edit_end = time_cols[1].time_input(
+                    "Giờ kết thúc", value=safe_attendance_time(selected["end_time"], time(17, 0)),
+                    key=f"attendance_end_{int(edit_id)}",
+                )
+                has_attendance = time_cols[2].checkbox(
+                    "Đã chấm công",
+                    value=bool(pd.notna(selected["check_in"]) and str(selected["check_in"]).strip()
+                               and pd.notna(selected["check_out"]) and str(selected["check_out"]).strip()),
+                    key=f"attendance_has_{int(edit_id)}",
+                )
+                if has_attendance:
+                    edit_checkin = time_cols[2].time_input(
+                        "Giờ vào thực tế", value=safe_attendance_time(selected["check_in"], time(8, 0)),
+                        key=f"attendance_edit_checkin_{int(edit_id)}",
+                    )
+                    edit_checkout = time_cols[3].time_input(
+                        "Giờ ra thực tế", value=safe_attendance_time(selected["check_out"], time(17, 0)),
+                        key=f"attendance_edit_checkout_{int(edit_id)}",
+                    )
+                else:
+                    edit_checkin = edit_checkout = None
+                    time_cols[3].caption("Chưa ghi nhận giờ ra/vào")
+                edit_note = st.text_input(
+                    "Ghi chú", value=str(selected["note"] or "") if pd.notna(selected["note"]) else "",
+                    key=f"attendance_note_{int(edit_id)}",
+                )
+                save_edit, cancel_edit = st.columns(2)
+                save_clicked = save_edit.form_submit_button("Lưu thay đổi", type="primary", use_container_width=True)
+                cancel_clicked = cancel_edit.form_submit_button("Hủy chỉnh sửa", use_container_width=True)
+                if save_clicked:
+                    if edit_end <= edit_start:
+                        st.error("Giờ kết thúc phải sau giờ bắt đầu.")
+                    elif has_attendance and edit_checkout < edit_checkin:
+                        st.error("Giờ ra thực tế không được sớm hơn giờ vào thực tế.")
+                    else:
+                        edit_status = "Đã chấm công" if has_attendance else "Đã xếp lịch"
+                        execute(
+                            """UPDATE shifts
+                               SET work_date=?, staff_id=?, shift_name=?, start_time=?, end_time=?,
+                                   check_in=?, check_out=?, status=?, note=?
+                               WHERE id=?""",
+                            (
+                                edit_work_date.isoformat(), int(edit_staff_id), edit_shift_name,
+                                edit_start.strftime("%H:%M"), edit_end.strftime("%H:%M"),
+                                edit_checkin.strftime("%H:%M") if edit_checkin else None,
+                                edit_checkout.strftime("%H:%M") if edit_checkout else None,
+                                edit_status, edit_note, int(edit_id),
+                            ),
+                        )
+                        st.session_state.pop("attendance_edit_row", None)
+                        st.success("Đã cập nhật lịch chấm công.")
+                        st.rerun()
+                if cancel_clicked:
+                    st.session_state.pop("attendance_edit_row", None)
+                    st.rerun()
         st.download_button("⬇️ Xuất lịch nhân sự Excel", excel_download({"Lich_nhan_su": shifts}),
                            "lich_nhan_su.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
