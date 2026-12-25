@@ -2199,16 +2199,45 @@ elif page == "Nhân viên & ca làm":
                 return default_time
 
         for _, row in day_shifts.iterrows():
-            cells = st.columns([0.42, 1.0, 1.45, 1.05, 0.9, 0.78, 0.78, 0.78, 0.78, 1.05, 0.28])
+            cells = st.columns([0.42, 1.0, 1.45, 1.05, 0.9, 0.78, 0.78, 0.9, 0.9, 1.05, 0.28])
             values = [
                 int(row["id"]), str(row["work_date"]), str(row["full_name"]), str(row["role"]),
                 str(row["shift_name"]), str(row["start_time"]), str(row["end_time"]),
-                str(row["check_in"]) if pd.notna(row["check_in"]) and str(row["check_in"]).strip() else "—",
-                str(row["check_out"]) if pd.notna(row["check_out"]) and str(row["check_out"]).strip() else "—",
-                str(row["status"]),
             ]
-            for col, value in zip(cells, values):
+            for col, value in zip(cells[:7], values):
                 col.caption(str(value))
+
+            row_has_attendance = (
+                pd.notna(row["check_in"]) and str(row["check_in"]).strip()
+                and pd.notna(row["check_out"]) and str(row["check_out"]).strip()
+            )
+            if row_has_attendance:
+                inline_checkin = cells[7].time_input(
+                    "Giờ vào", value=safe_attendance_time(row["check_in"], time(8, 0)),
+                    key=f"inline_checkin_{int(row['id'])}", label_visibility="collapsed",
+                )
+                inline_checkout = cells[8].time_input(
+                    "Giờ ra", value=safe_attendance_time(row["check_out"], time(17, 0)),
+                    key=f"inline_checkout_{int(row['id'])}", label_visibility="collapsed",
+                )
+                cells[9].caption(str(row["status"]))
+                if cells[9].button("Lưu", key=f"inline_save_attendance_{int(row['id'])}", use_container_width=True):
+                    if inline_checkout == inline_checkin:
+                        st.error("Giờ vào và giờ ra không được trùng nhau.")
+                    else:
+                        execute(
+                            """UPDATE shifts SET check_in=?, check_out=?, status=?
+                               WHERE id=?""",
+                            (inline_checkin.strftime("%H:%M"), inline_checkout.strftime("%H:%M"),
+                             "Đã chấm công", int(row["id"])),
+                        )
+                        st.success("Đã cập nhật giờ vào/ra. Giờ tăng ca được tính lại tự động.")
+                        st.rerun()
+            else:
+                cells[7].caption("—")
+                cells[8].caption("—")
+                cells[9].caption(str(row["status"]))
+
             with cells[-1].popover("⋮", help=f"Thao tác lịch #{int(row['id'])}"):
                 st.caption(f"#{int(row['id'])} · {row['full_name']} · {row['work_date']}")
                 if st.button("✏️ Chỉnh sửa", key=f"attendance_edit_{int(row['id'])}", use_container_width=True):
