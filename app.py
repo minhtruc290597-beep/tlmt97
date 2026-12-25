@@ -2155,23 +2155,33 @@ elif page == "Nhân viên & ca làm":
             & attended_rows["check_out"].astype(str).str.strip().ne("")
         ]
         worked_days = attended_rows["work_date"].nunique()
+        worked_minutes = 0
         overtime_minutes = 0
         for _, attendance_row in attended_rows.iterrows():
+            actual_in = _minutes_from_time(attendance_row["check_in"])
             actual_out = _minutes_from_time(attendance_row["check_out"])
-            scheduled_out = _minutes_from_time(attendance_row["end_time"])
-            if actual_out is not None and scheduled_out is not None:
-                # Chỉ tính thời gian ra muộn hơn giờ kết thúc ca đã xếp.
-                overtime_minutes += max(0, actual_out - scheduled_out)
+            if actual_in is None or actual_out is None:
+                continue
+            # Quy định kho: 9 tiếng/ngày đã bao gồm giờ nghỉ trưa.
+            # Không trừ thêm thời gian nghỉ; chỉ phần vượt quá 9 tiếng mới là tăng ca.
+            daily_minutes = actual_out - actual_in
+            if daily_minutes < 0:
+                daily_minutes += 24 * 60  # Hỗ trợ ca làm qua đêm.
+            worked_minutes += daily_minutes
+            overtime_minutes += max(0, daily_minutes - 9 * 60)
+        worked_hours = worked_minutes / 60
         overtime_hours = overtime_minutes / 60
 
-        metric1, metric2, metric3 = st.columns(3)
+        metric1, metric2, metric3, metric4 = st.columns(4)
         metric1.metric("Số ngày đi làm", f"{worked_days:,} ngày")
-        metric2.metric("Tổng giờ tăng ca", f"{overtime_hours:,.2f} giờ")
-        metric3.metric("Số ca đã chấm công", f"{len(attended_rows):,} ca")
+        metric2.metric("Tổng giờ làm", f"{worked_hours:,.2f} giờ")
+        metric3.metric("Tổng giờ tăng ca", f"{overtime_hours:,.2f} giờ")
+        metric4.metric("Số ca đã chấm công", f"{len(attended_rows):,} ca")
         st.caption(
             f"Nhân viên: {selected_staff_name} | "
             f"Thời gian: {shift_from.strftime('%d/%m/%Y')} – {shift_to.strftime('%d/%m/%Y')}. "
-            "Ngày đi làm tính theo ngày có đủ giờ vào và giờ ra; tăng ca tính phần giờ ra thực tế muộn hơn giờ kết thúc ca."
+            "Giờ làm = giờ ra thực tế − giờ vào thực tế (không trừ giờ nghỉ trưa); "
+            "tăng ca = phần vượt quá 9 tiếng/ngày."
         )
         # Bảng lịch chấm công: thao tác từng dòng được gom trong menu 3 chấm.
         table_cols = st.columns([0.42, 1.0, 1.45, 1.05, 0.9, 0.78, 0.78, 0.78, 0.78, 1.05, 0.28])
