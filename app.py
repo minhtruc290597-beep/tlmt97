@@ -1154,7 +1154,6 @@ elif page == "Tổng quan":
     staff = read_table("SELECT * FROM staff WHERE active=1 ORDER BY full_name")
 
     # Header + welcome banner: visual refresh only; all operational data remains sourced from saved records.
-    now_label = datetime.now().strftime("%H:%M:%S")
     weekday_vi = ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ Nhật"][date.today().weekday()]
     today_label = f"{weekday_vi}, {date.today().strftime('%d/%m/%Y')}"
     today_trips = trips[trips["trip_date"] == date.today().isoformat()] if not trips.empty else trips
@@ -1237,7 +1236,6 @@ elif page == "Tổng quan":
             </div>
           </div>
           <div class="tlmt-top-meta">
-            <div class="tlmt-chip">◷ &nbsp;{now_label}</div>
             <div class="tlmt-chip">▦ &nbsp;{today_label}</div>
             <div class="tlmt-avatar">TT</div>
           </div>
